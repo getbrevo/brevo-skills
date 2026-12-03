@@ -2,7 +2,7 @@
 name: email
 description: "Entry point for Brevo email work. Use when the user asks to write, check, preview, test-send or prepare a Brevo email campaign or email template, or to use or change their brand kit (for example \"create a Black Friday campaign for my VIP list and send me a test\"). Confirms the Brevo account, splits the request into steps, names the email skill for each step, and sets the safety rules every email action follows - drafts only, and nothing sent to real recipients without an explicit yes."
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   status: beta
   author: brevo
 ---
@@ -58,7 +58,7 @@ offer it.
 - Follow the steps in order. Don't skip, merge or reorder them, and don't add steps this skill
   doesn't have.
 - Use only the tools this skill names, with the arguments it describes. Never invent a tool, a
-  parameter, an ID or an email address; ask the user instead, one question at a time.
+  parameter, an ID or an email address; ask the user instead; batch open questions.
 - Before anything is created, changed or sent, say in plain words what will happen and wait for
   the user's yes. A yes covers only what you described.
 - Read each Brevo object once per conversation and reuse it. Re-read only after something
@@ -84,8 +84,9 @@ account **and** sub-account ID (none for the main account), and note when you fe
 
 - **A failed fetch never blocks.** Skip the check that needed it, say so in one line ("I
   couldn't read your contact attributes, so that check was skipped"), and go on.
-- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 on a
-  cached template: drop it from the cache and tell the user it no longer exists. A 429 on
+- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 when
+  reading a cached template: drop it from the cache and tell the user it no longer exists.
+  A 404 on an update is not that: keep the cache and follow the skill's error table. A 429 on
   the brand kit: keep the cached kit and say the hourly limit is reached.
 - **"What do you have cached?"** List each entry (what, account, when fetched) without
   secrets. **"Refresh"** clears everything; fetch again as each step needs it.
@@ -127,14 +128,14 @@ Skills can't call each other: name the next skill and load it.
 | The user wants to... | Use, in this order |
 |---|---|
 | Write an email or a template | `email-template-write`, then `email-template-check` |
-| Create a campaign | `email-template-write`, `email-template-check`, then `email-campaign-create` (draft) |
+| Create a campaign | `email-template-write`, `email-template-check`, then `email-template-to-dnd` (drag-and-drop campaign template, the default; the user starts the campaign from it in Brevo) or, when the user wants HTML, `email-campaign-create` (draft campaign) |
 | Check existing HTML | `email-template-check` |
 | Write an email in their brand (logo, colours, fonts) | `email-brand-kit` (read the kit), then `email-template-write` and `email-template-check` |
 | See, set up or change the brand kit (from their website, or one part such as colours or social links) | `email-brand-kit` |
-| Save a transactional template | `email-template-write` (type transactional), `email-template-check`, then save as HTML (in `email-template-write`) or as a design (`email-template-to-dnd`) |
+| Save a transactional template | `email-template-write` (type transactional), `email-template-check`, then save as a design (`email-template-to-dnd`, the default) or, when the user wants HTML, as HTML (in `email-template-write`) |
 | Write an automation email | `email-template-write` (type automation), `email-template-check`, then `email-template-to-dnd` to save it as an automation template; attaching it to a workflow step is done in Brevo's automation editor |
 | Edit it visually in the drag-and-drop editor | `email-template-write` (drag-and-drop output), `email-template-check`, then `email-template-to-dnd` |
-| Change a saved template (content, subject, sender, or activate it) | `email-template-write` (fetch it by ID, edit only what changes), `email-template-check`, then update it in place (`email-template-write` step 10); then one `params: {}` render, the preview link again, and a new yes before any test send (step 9). Activating needs the user's yes |
+| Change a saved template (content, subject, sender, or activate it) | `email-template-write` (know its editor, edit only what changes in the HTML kept with the email; fetch it by ID only when this conversation didn't write it), `email-template-check`, then update it in place (`email-template-write` step 10: a drag-and-drop design through `email-template-to-dnd` step 6, never as `htmlContent`); then one `params: {}` render, the preview link again, and a new yes before any test send (step 9). Activating needs the user's yes |
 | See how it looks, or receive a test | `email-test-preview` |
 | Send or schedule for real | `email-campaign-create`, "Ready to send": the user sends it from Brevo |
 
@@ -151,10 +152,11 @@ order, one step at a time:
 5. The user approves saving it as an inactive draft (name, subject, sender). This isn't
    approval of the look: that comes at step 8, after the render.
 6. Save the template, inactive, once.
-7. Render it with sample data: an existing contact's email plus `params`, and once with
-   `params: {}` (what a test send shows). A drag-and-drop copy of HTML that already passed
+7. Render it with sample data, only when it has template logic (`email-test-preview`
+   step 2): an existing contact's email plus `params`, and once with `params: {}` (what a
+   test send shows). A drag-and-drop copy of HTML that already passed
    these renders needs only the `params: {}` render. After a later update: one `params: {}`
-   render, the preview link again (step 8), and a new yes before step 9. If the render tool
+   render (with template logic), the preview link again (step 8), and a new yes before step 9. If the render tool
    returns 403 "required scope not present", say the connection doesn't allow renders and
    go on: the test send and its outcome check (step 10) stand in for it.
 8. **Share a preview link and stop.** Give the template's page in Brevo
@@ -166,7 +168,9 @@ order, one step at a time:
 10. Say the test is queued, not that it arrived, and offer to check its outcome.
 
 For a request with several steps, say the plan in one line first ("I'll write the email,
-check it, create a draft campaign for VIP, then send you a test"), then do one step at a time.
+check it, save it as a drag-and-drop campaign template, then send you a test"). Ask every open question
+together, once, before the first write (`email-template-write` step 1), then do one step at
+a time without asking again what that answer settled.
 
 ## 3. Say plainly what isn't supported
 
@@ -194,5 +198,7 @@ to finish in Brevo).
   unless the user asks. Summarize them.
 - Describe problems by what the user sees ("the 'Shop the sale' button"), never by
   selectors, block types or internal field names.
-- Always end with the object's name, its ID, a link to it in Brevo, and what the user
-  still has to do there.
+- **Keep it short:** results, not process, one line per finished step; never list what
+  passed. More only for what needs the user's decision (a loss, a warning).
+- End the last reply with the object's name, ID, Brevo link and what is left to do, in
+  about five lines.

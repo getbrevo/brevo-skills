@@ -2,7 +2,7 @@
 name: email-template-check
 description: Checks Brevo email HTML against Brevo's template rules and fixes what fails. Use when email HTML was just written or changed, before a campaign or template is created from it, or when the user asks to check, review or debug an email template (broken personalization, a variable that shows empty, a template that won't save). Goes through a fixed checklist - template syntax, contact attributes that exist in the account, params only where they work, absolute https images, size, unsubscribe link - fixes failures by editing only the affected lines, at most 3 rounds, and reports honestly that the check was done by hand.
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   status: beta
   author: brevo
 ---
@@ -62,7 +62,7 @@ connection doesn't offer it (connection rules below).
 - Follow the steps in order. Don't skip, merge or reorder them, and don't add steps this skill
   doesn't have.
 - Use only the tools this skill names, with the arguments it describes. Never invent a tool, a
-  parameter, an ID or an email address; ask the user instead, one question at a time.
+  parameter, an ID or an email address; ask the user instead; batch open questions.
 - Before anything is created, changed or sent, say in plain words what will happen and wait for
   the user's yes. A yes covers only what you described.
 - Read each Brevo object once per conversation and reuse it. Re-read only after something
@@ -88,8 +88,9 @@ account **and** sub-account ID (none for the main account), and note when you fe
 
 - **A failed fetch never blocks.** Skip the check that needed it, say so in one line ("I
   couldn't read your contact attributes, so that check was skipped"), and go on.
-- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 on a
-  cached template: drop it from the cache and tell the user it no longer exists. A 429 on
+- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 when
+  reading a cached template: drop it from the cache and tell the user it no longer exists.
+  A 404 on an update is not that: keep the cache and follow the skill's error table. A 429 on
   the brand kit: keep the cached kit and say the hourly limit is reached.
 - **"What do you have cached?"** List each entry (what, account, when fetched) without
   secrets. **"Refresh"** clears everything; fetch again as each step needs it.
@@ -115,8 +116,9 @@ attributes would add one more call without it.
   fetch fails, skip item 6 with a warning and go on. Without a connection, use
   `FIRSTNAME`, `LASTNAME`, `EMAIL` plus the names the user gave, and say the attribute check
   used assumed names.
-- **A sample payload** (automation and transactional only): from the user, or the one written
-  with the email. Without one, `params.*` paths can't be checked; say so.
+- **A sample payload** (automation and transactional only): the variables the user confirmed
+  in `email-template-write` step 1, or the payload they gave. Without one, `params.*` paths
+  can't be checked; say so.
 
 ## 2. Go through the checklist
 
@@ -150,12 +152,16 @@ media query, `img{border:0}`) are not stray `}}` or borders without a colour.
    check is the only one that catches it. Suggest the closest name; never keep it silently.
 7. Every `contact.X` shown in text has `| default:"…"` or sits inside `{% if contact.X %}`.
 8. `params.*` only in automation and transactional emails; **in a campaign it is always
-   empty**. Every `params` path exists in the sample payload. Read the email once with the
+   empty**. Every `params` path exists in the sample payload, spelled exactly as there
+   (case-sensitive). Read the email once with the
    sample, and once with empty lists and missing optional keys: an optional key is used only
    inside an `{% if %}` that tests it. A filter that needs a value (`time_parse`,
    `time_parse_rfc3339`, `date`, `date_i18n` or `floatformat` on a param) always sits inside
    `{% if params.x %}`: on an empty value it can fail the whole email, and test sends have no
    params.
+   Suggestion only: a `params.X` whose name matches a contact attribute (case-insensitive)
+   and has no `contact.X` fallback. Add one line to the report offering the fallback; never
+   add it yourself.
 9. No `{{ company.* }}` or `{{ label.* }}`: they render blank in sent email. The company name
    and address are plain text.
 10. No other tools' merge tags (`*|FNAME|*`, `%%FirstName%%`, `{{ first_name }}`). List any
@@ -217,8 +223,10 @@ can miss:
   found" whenever the template uses `contact.*` tags.
 - The unsubscribe link renders with an empty `href` in a preview. That is expected, not a
   failure: check that `{{ unsubscribe }}` is in the HTML instead.
-- Render three times: with the full sample; with empty lists and missing optional keys; and
-  with `params: {}`. The last one is what a test send renders: **test sends carry no params**,
+- Render only when the email has template logic (a `{% %}` tag, a filter or any `params.*`);
+  without it nothing can fail to render, so skip this step and say so in the report. With
+  it: once with the full sample; with empty lists and missing optional keys when it has a
+  `{% for %}` loop; and with `params: {}` when it uses `params.*`. The last one is what a test send renders: **test sends carry no params**,
   so every `params` line and `params` in the subject come out blank, and a filter that needs
   a value (`time_parse` on an empty date) fails the whole email. Wrap such lines in
   `{% if params.x %}...{% endif %}` until the `params: {}` render passes.
@@ -255,5 +263,7 @@ run.
   unless the user asks. Summarize them.
 - Describe problems by what the user sees ("the 'Shop the sale' button"), never by
   selectors, block types or internal field names.
-- Always end with the object's name, its ID, a link to it in Brevo, and what the user
-  still has to do there.
+- **Keep it short:** results, not process, one line per finished step; never list what
+  passed. More only for what needs the user's decision (a loss, a warning).
+- End the last reply with the object's name, ID, Brevo link and what is left to do, in
+  about five lines.

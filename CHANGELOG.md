@@ -4,6 +4,117 @@ All notable changes to this project are listed here. Versions follow
 [semantic versioning](https://semver.org/); each skill also has its own version in its
 `skill.json`.
 
+## 1.6.0 (unreleased)
+
+### Changed
+
+- Shorter replies in every email skill: results, not process; detail only for what needs the
+  user's decision; the final report in about five lines (`shared/output-rules.md`). The
+  drag-and-drop conversion no longer lists the layout rewrites, and the renders are reported
+  in one line.
+- `email-template-write` 1.1.0: asks every open question in one message before writing (type,
+  editor, new or existing template, name and sender, subject and preview text, language when
+  unclear, the brief), each with a suggested answer, and doesn't ask again for what that
+  settled. The brief questions in `copywriting.md` go in the same message instead of one at
+  a time.
+- `email-template-write` 1.1.0: for a transactional or automation email, asks where the data
+  comes from (the user's app, a platform or plugin, a Brevo automation event, or not built
+  yet), shows the variables it will use as a table, and writes only after the user confirms
+  the exact names. Names the user gave are kept exactly as written. The final report lists
+  the variables. `email-template-check` 1.0.1 checks `params` paths against the confirmed
+  names, case-sensitive.
+- `email-template-write` 1.1.0: when a param has the same name as a contact attribute
+  (`params.FIRSTNAME` and `FIRSTNAME`), adds one line to the upfront message offering the
+  contact's value as a fallback when the param is empty, and says the catch: contact data is
+  only there when the recipient is a Brevo contact. The param keeps its name.
+  `email-template-check` 1.0.1 suggests the same fallback in its report, without changing the
+  email.
+- `email-template-write` 1.1.0: drag-and-drop is the default editor for every type, and the
+  upfront question asks whether HTML is needed instead. A drag-and-drop campaign is saved as a
+  campaign template the user starts the campaign from in Brevo; HTML lets
+  `email-campaign-create` create the draft campaign directly. HTML is suggested only for
+  emails drag-and-drop can't carry.
+- Changing a saved drag-and-drop template keeps it editable: `email-template-to-dnd` 1.2.0
+  step 6 updates the design in place with
+  `email_editor_update_template` (new in its tools, with a tool note), never `htmlContent`
+  through `templates_update_smtp_template`, which drops drag-and-drop editing.
+  `email-template-write` asks which editor a template saved elsewhere uses before changing it.
+- `email` 1.1.0: routes a campaign to a drag-and-drop campaign template by default, and to a
+  draft campaign when the user wants HTML. `email` 1.1.0 and `email-template-to-dnd` 1.2.0 follow
+  the one upfront question; the editor language comes from the email's language. `email-test-preview`,
+  `email-template-check`, `email-campaign-create` 1.0.1, `email-brand-kit` 1.0.5,
+  `brevo-guide` 1.0.1 and `automation-create` 1.2.1: the shorter output rules.
+- `email-template-to-dnd` 1.2.0: saves the HTML in one call (`email_editor_create_template`
+  with `html`, converted on Brevo's side) instead of converting first and copying the design
+  back, which used about six times the context. It reads the reply's `conversion` report and
+  fixes first (lost text, links, images or tags; an unclosed `<style>` brace; an image dropped
+  from a button; hidden preheader text as `previewText`), at most 3 updates of the same
+  template, then says what is left in one or two sentences. The sender is checked in the
+  create reply, with no read-back. Changes resend the whole HTML with
+  `email_editor_update_template`. `email_editor_convert_html` is only for previewing without
+  saving. New tool notes for the three editor tools. `converter-notes.md` and
+  `email-template-write` 1.1.0 add: one row (`<tr><td>`) of the 600px table per part of the
+  email, closed `<style>` blocks, and which `<style>` rules are not kept.
+  `email` 1.1.0 and `email-test-preview` 1.0.1 follow the new steps.
+- From an end-to-end run of the email skills: `email-template-to-dnd` 1.2.0 says the yes to
+  "Save it?" covers the fix rounds, and handles a 404 on update (the template is still there:
+  say what would have been fixed and point to Brevo's editor) instead of treating it as a
+  deleted template; the shared cache rule limits "a 404 means it's gone" to reads. `email`
+  routes a change to the HTML kept with the email, fetching by ID only for a template this
+  conversation didn't write. `email-template-write` suggests the likeliest data source.
+- `email-test-preview` and `email-template-check` render a saved template on Brevo's servers
+  only when it has template logic (a `{% %}` tag, a filter or `params`): once with the sample,
+  with `params: {}` when it uses params, and with empty lists only when it has a loop. Each
+  render returns the whole rendered email, so an email without logic no longer costs three
+  renders; the link and the test send show it.
+
+## 1.5.0
+
+### Changed
+
+- `automation-create` (1.2.0): pausing an automation stops new contacts from entering while the
+  contacts already in it continue, and stopping it (`inactive`) makes every contact in it leave; the
+  guide asks before stopping an automation that has contacts in it.
+- `automation-create` (1.2.0): the guide covers the automation API's flow steps, filters and
+  lookups, each used only when the account's catalog lists the type.
+  - Two new references loaded on demand: `filters` (filters generated from the user's words
+    with `automation_generate_filter`: which touchpoint, event and words, `filter` or
+    `filter_ref`, warnings and refusals) and `crm` (where pipeline, stage, task type, user and
+    deal or company attribute IDs come from, and what to ask).
+  - `branching` adds if/else (`conditional_split`), waits for an event (`wait_until_event`),
+    and exit and restart conditions (`exit_conditions`, `restart_conditions`, and how an edit
+    replaces or keeps them). `messaging` adds WhatsApp, push, team notification and one-to-one
+    emails, and wallet passes (locked passes are listed by default, as in the editor).
+  - The catalog can be read one `category` at a time. An abandoned-cart reminder now gets an
+    `order_created` exit condition; the Brevo editor is the fallback only when the API refuses
+    it.
+  - Field rules that the step schema now gives (attribute names, webhook URLs and their edit)
+    leave the core guide.
+  - Brevo doesn't check CRM IDs, so each one comes from its lookup (the stage from the chosen
+    pipeline). WhatsApp must be set up (a number that can send) before a `send_whatsapp` step
+    or a `whatsapp_reply` trigger is added. In an edit, `template_already_copied` on a step left
+    unchanged is said once in the change summary, not relayed step by step.
+
+## 1.4.0
+
+### Changed
+
+- `automation-create` (1.1.0): the guide is a core text (flow, lookups through each field's
+  `x-lookup`, validation, plan, read-back, activation, edit, refusals) plus two references
+  loaded only when needed: `messaging` (email and SMS steps, send window, cc and bcc, event
+  data, SMS templates and US compliance, blocklist senders, template copies on edit) and
+  `branching` (splits into paths, jumps back, starting another automation, and how each reads
+  back). The per-type fields and rules come from `automation_get_step_schema`. Steps that change
+  the flow are used only when the account's catalog lists them. For an abandoned-cart reminder
+  (`cart_updated`), it tells the user in the plan and in the result to add an "order placed"
+  exit in the Brevo editor before activating, or contacts who order still get the reminder.
+- MCP text: a skill can list `reference_guides` in `skill.json` (name to a one-line
+  description). The MCP server then serves those references on demand through
+  `get_brevo_guide` (`<skill>/<reference>`) and as resources, instead of inlining them in the
+  guide. A generated table of them replaces the skill's own `## Reference guides` section, and
+  each link to one names it as served; the build fails on a relative link the server can't
+  serve. Every other target still ships or inlines them.
+
 ## 1.3.0
 
 ### Added

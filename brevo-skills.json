@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.6.0",
   "audience": "public",
   "repository": "https://github.com/getbrevo/brevo-skills",
   "license": "MIT",
@@ -38,7 +38,22 @@
     },
     "shared_tools": [
       "accounts_get_account",
-      "processes_get_process"
+      "processes_get_process",
+      "forms_get_forms",
+      "email_campaign_management_get_email_campaigns",
+      "contacts_get_contacts",
+      "whatsapp_campaigns_get_whats_app_senders",
+      "whatsapp_campaigns_get_whats_app_templates",
+      "push_get_templates",
+      "wallet_get_active_passes",
+      "mailboxes_get_shared_mailboxes",
+      "mailboxes_get_mailbox_templates",
+      "mailboxes_get_mailbox_template",
+      "pipelines_get_crm_pipeline_details_all",
+      "tasks_get_crm_tasktypes",
+      "users_get_invited_users_list",
+      "attributes_get_crm_attributes_deals",
+      "attributes_get_crm_attributes_companies"
     ]
   }
 }

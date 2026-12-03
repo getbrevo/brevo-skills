@@ -2,7 +2,7 @@
 name: email-test-preview
 description: "Previews a Brevo draft email and sends a test of it. Use when the user wants to see how a draft campaign or a transactional template looks, or to receive a test email (for example \"send me a test of the VIP campaign\"). Gets a preview link or a server render with sample data, and sends a test only to the addresses the user names and confirms - never to an empty list, never to real recipients."
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   status: beta
   author: brevo
 ---
@@ -64,7 +64,7 @@ connection doesn't offer it (connection rules below).
 - Follow the steps in order. Don't skip, merge or reorder them, and don't add steps this skill
   doesn't have.
 - Use only the tools this skill names, with the arguments it describes. Never invent a tool, a
-  parameter, an ID or an email address; ask the user instead, one question at a time.
+  parameter, an ID or an email address; ask the user instead; batch open questions.
 - Before anything is created, changed or sent, say in plain words what will happen and wait for
   the user's yes. A yes covers only what you described.
 - Read each Brevo object once per conversation and reuse it. Re-read only after something
@@ -90,8 +90,9 @@ account **and** sub-account ID (none for the main account), and note when you fe
 
 - **A failed fetch never blocks.** Skip the check that needed it, say so in one line ("I
   couldn't read your contact attributes, so that check was skipped"), and go on.
-- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 on a
-  cached template: drop it from the cache and tell the user it no longer exists. A 429 on
+- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 when
+  reading a cached template: drop it from the cache and tell the user it no longer exists.
+  A 404 on an update is not that: keep the cache and follow the skill's error table. A 429 on
   the brand kit: keep the cached kit and say the hourly limit is reached.
 - **"What do you have cached?"** List each entry (what, account, when fetched) without
   secrets. **"Refresh"** clears everything; fetch again as each step needs it.
@@ -131,12 +132,18 @@ account, and opens a sign-in page, not the email.
 - The unsubscribe link renders with an empty `href` in the preview: expected, not a fault
   (it is filled in for real sends).
 - Use invented sample data, never a real customer's.
-- Render three times: with the full sample; with empty lists and missing optional keys; and
-  with `params: {}`, which is what a test send uses (see step 4). A drag-and-drop copy of HTML
-  that already passed these three renders needs one render, with `params: {}`: each render
-  returns the whole HTML, so don't repeat what the HTML version proved.
-- Don't paste the rendered HTML into the chat: report the subject, whether it rendered, and
-  anything that looks wrong (an empty greeting, a missing item line, literal `{{ }}`).
+- **Render only when the email has template logic:** a `{% %}` tag (a loop or a condition),
+  a filter (`|`, for example `default` or `time_parse`) or any `params.*`. Without it (no tags,
+  or only plain `{{ contact.X }}`), skip the renders: nothing can fail to render, and the
+  link (step 3) and the test send show the rest. Each render returns the whole rendered HTML,
+  so don't render more than this.
+- With template logic, render once with the full sample; once with `params: {}` when the
+  email uses `params.*` (what a test send uses, see step 4); and once with empty lists and
+  missing optional keys only when it has a `{% for %}` loop. A drag-and-drop copy of HTML
+  that already passed these renders needs one render, with `params: {}`.
+- Don't paste the rendered HTML into the chat. Report all renders in one line ("2 renders,
+  no errors"), plus anything that looks wrong (an empty greeting, a missing item line,
+  literal `{{ }}`).
 - 403 "required scope not present": the connection doesn't allow renders. Say so once, skip
   the renders, and go on to step 3. Tell the user the test send's outcome check (step 4) is
   then the only render check, and that it uses no `params`.
@@ -153,7 +160,7 @@ Say that the link shows the saved email without the sample data (no `params`, no
 contact). Ask: "Open it and tell me if it looks right. Shall I send a test, and to which
 address?" Send nothing until the user answers yes in this conversation. If they ask for
 changes, go back to `email-template-write`; after the update, the cached template carries
-the change. Then render once with `params: {}`, give the link again, and wait for a new yes:
+the change. Then render once with `params: {}` (when it has template logic), give the link again, and wait for a new yes:
 an earlier yes doesn't cover the changed template.
 
 ## 4. Send a test (confirm every time)
@@ -222,7 +229,7 @@ Then say to whom it went and that test sends are limited to 50 a day.
 | A cached template returns 404 | It was deleted in Brevo | Drop it from the cache; tell the user it no longer exists |
 | Daily limit reached | 50 test sends a day | Try again tomorrow, or preview instead |
 | Event `error` with a template error (for example `time_parse`) | The template failed to render without params | Guard the line with `{% if params.x %}` (`email-template-check`), save, test again |
-| Event `error` "From field is missing" | The template has a sender ID but no sender email | Set the sender on the template (`email-template-to-dnd` step 4), or in Brevo |
+| Event `error` "From field is missing" | The template has a sender ID but no sender email | Set the sender on the template (`email-template-to-dnd` step 2), or in Brevo |
 | Soft or hard bounce mentioning DMARC or authentication | The sender's domain isn't authenticated | Authenticate the domain in Brevo, or use a sender on an authenticated domain |
 | 403 "required scope not present" on a render | The connection doesn't allow template renders | Skip the renders (step 2); the test send's outcome check stands in |
 
@@ -252,5 +259,7 @@ it is an import link for another account, not a preview.
   unless the user asks. Summarize them.
 - Describe problems by what the user sees ("the 'Shop the sale' button"), never by
   selectors, block types or internal field names.
-- Always end with the object's name, its ID, a link to it in Brevo, and what the user
-  still has to do there.
+- **Keep it short:** results, not process, one line per finished step; never list what
+  passed. More only for what needs the user's decision (a loss, a warning).
+- End the last reply with the object's name, ID, Brevo link and what is left to do, in
+  about five lines.

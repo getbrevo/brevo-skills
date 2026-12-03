@@ -2,7 +2,7 @@
 name: email-template-write
 description: "Writes the HTML of a Brevo email. Use when the user asks for a campaign, newsletter, promotion, automation email or transactional template (order confirmation, password reset), including personalization with Brevo's template language - contact attributes such as {{ contact.FIRSTNAME }}, defaults, if/elif/else, and loops over event data or feeds. Picks the template type, gathers a short brief, writes email-safe HTML that follows Brevo's design rules, then hands it to email-template-check before anything is saved."
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   status: beta
   author: brevo
 ---
@@ -21,7 +21,7 @@ through `email-campaign-create`, drag-and-drop designs through `email-template-t
 | Sender for a transactional template | `senders_get_senders` |
 | Save a transactional template as HTML (inactive) | `templates_create_smtp_template` |
 | Read back what was saved | `templates_get_smtp_template` |
-| Change a saved template (content, subject, sender, activation) | `templates_update_smtp_template` |
+| Change a saved code-only template, or any template's sender or activation | `templates_update_smtp_template` |
 | Check the sender's domain is authenticated | `domains_get_domains` |
 
 Writing the HTML never needs a connection: without one, or without the account, attribute,
@@ -69,7 +69,7 @@ the HTML.
 - Follow the steps in order. Don't skip, merge or reorder them, and don't add steps this skill
   doesn't have.
 - Use only the tools this skill names, with the arguments it describes. Never invent a tool, a
-  parameter, an ID or an email address; ask the user instead, one question at a time.
+  parameter, an ID or an email address; ask the user instead; batch open questions.
 - Before anything is created, changed or sent, say in plain words what will happen and wait for
   the user's yes. A yes covers only what you described.
 - Read each Brevo object once per conversation and reuse it. Re-read only after something
@@ -95,8 +95,9 @@ account **and** sub-account ID (none for the main account), and note when you fe
 
 - **A failed fetch never blocks.** Skip the check that needed it, say so in one line ("I
   couldn't read your contact attributes, so that check was skipped"), and go on.
-- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 on a
-  cached template: drop it from the cache and tell the user it no longer exists. A 429 on
+- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 when
+  reading a cached template: drop it from the cache and tell the user it no longer exists.
+  A 404 on an update is not that: keep the cache and follow the skill's error table. A 429 on
   the brand kit: keep the cached kit and say the hourly limit is reached.
 - **"What do you have cached?"** List each entry (what, account, when fetched) without
   secrets. **"Refresh"** clears everything; fetch again as each step needs it.
@@ -142,11 +143,17 @@ attributes would add one more call without it.
 - **Compact:** no comments or decorative indentation in the final HTML. A medium email is
   about 6 KB or less; the whole email must stay under 100 KB.
 
-**Drag-and-drop output** (the user wants to edit the email visually later) adds these:
+**Drag-and-drop output** (the default, step 2) adds these:
 
 - Every `{% if %}` and `{% for %}`, with its `{% else %}` or `{% empty %}`, stays inside ONE
   `<p>` or heading: there it works and renders at send time. Tags around section rows are lost
   when the HTML is converted (they don't become display conditions or Dynamic content).
+- Each part of the email (header, hero, body, footer) is its own row (`<tr><td>`) of the
+  600px table: each row becomes one editor section, and its cell's background colour and
+  padding become the section's. Everything in one cell gives a single section, hard to edit.
+- Keep every `<style>` block closed (an unclosed brace stops all its rules from being
+  copied). Class rules are copied onto the elements; `@media` (mobile, dark mode), `:hover`
+  and `@font-face` are not kept, so the inline styles must stand on their own.
 - All four padding sides on every section cell (`0px` too: a missing side becomes 15px);
   `1px` instead of `0px` top and bottom on the section cell of a multi-column section; the
   hero image alone in its own `padding: 0px` section; heading, text and button of one block in
@@ -168,36 +175,93 @@ attributes would add one more call without it.
 | [sections.md](references/sections.md) | Copy only the sections you need; find them by their heading |
 | [footer.md](references/footer.md) | Every email: the footer section |
 | [email-design-rules.md](references/email-design-rules.md) | In full for full-length emails, newsletters, or a requested style |
-| [copywriting.md](references/copywriting.md) | For the brief (step 3) and the copy |
+| [copywriting.md](references/copywriting.md) | For the brief (steps 1 and 3) and the copy |
 | [story-arcs.md](references/story-arcs.md) | Full-length emails only |
 | [dnd-blocks.md](references/dnd-blocks.md), [global-styles.md](references/global-styles.md) | Drag-and-drop output only |
 
 ## Steps
 
-1. **Pick the template type** from [template-types.md](references/template-types.md):
-   campaign, automation email or transactional. If the user didn't say, infer it ("send to my
-   VIP list" is a campaign, "order confirmation" is transactional, "welcome email in my
-   workflow" is automation) and state your choice.
-2. **Pick the output:** HTML (default) or drag-and-drop (the user wants to edit it visually).
-   `{% if %}` and `{% for %}` written in the HTML work in both, and render at send time with
+1. **Ask what's open, once, before writing.** Work out what the request already says, then
+   ask everything still open in **one message**, each item with a suggested answer the user
+   can accept with "yes" (have the account, senders and attributes from the cache first, so
+   the suggestions are real):
+
+   ```
+   Before I write it:
+   1. Type: transactional template (it's sent by your app)
+   2. Editor: drag-and-drop, so you can edit it visually in Brevo. Need HTML instead?
+   3. New template, or update an existing one (ID)?
+   4. Name: <suggested name>  Sender: <sender name> <sender email>
+   5. Subject: <suggested subject>  Preview text: <suggested preview text>
+   6. Language: <only when the request doesn't make it clear>
+   7. Where does the data come from? <transactional or automation only: the sources below, suggesting the likeliest>
+   8. Variables I'd use. Are these the exact names your app sends?
+      | Variable | Holds | Example | Sent (always / may be empty) |
+      <only when a param matches a contact attribute: the fallback line below>
+   9. <brief questions copywriting.md still needs>
+   Reply "yes" to go with these, or change any line.
+   ```
+
+   Leave out every line the request answers; when nothing is open, say your choices in one
+   line and go on. Don't ask again later for what this message settled; the "Save it?"
+   confirmation before each write still applies.
+   - **Type**, from [template-types.md](references/template-types.md): campaign, automation
+     email or transactional. Infer it ("send to my VIP list" is a campaign, "order
+     confirmation" is transactional, "welcome email in my workflow" is automation).
+   - **Editor**, by step 2.
+   - **Data source and variables** (transactional and automation only). Ask where the data
+     comes from: the user's app or backend, through Brevo's transactional API; a platform or
+     plugin that sends through Brevo (it fixes the names: ask for its sample or docs); a Brevo
+     automation event (its properties); or not built yet (then you propose the names). Suggest
+     the likeliest (the user's app, unless the request names a platform or an automation). Skip
+     the question when the request makes the source clear (a pasted payload is the user's
+     own). Then show every variable the email will use, `params.*` and `contact.*`, as the
+     table above, and ask whether these are the exact names sent. Names the user gave (a
+     pasted payload, listed params) are already confirmed: keep them exactly as written
+     (case-sensitive), never renamed, list them, and don't ask about them again. Ask in the
+     same message about anything the template can't compute (a price: line total or unit
+     price?).
+   - **A param that matches a contact attribute.** Compare every variable, the user's and
+     yours, with the account's attributes (case-insensitive: `params.FIRSTNAME` and
+     `FIRSTNAME`). On a match, add one line under the table, even if the user said to use no
+     other variable: "Your contacts already have FIRSTNAME. Use yours, falling back to the
+     contact's when it's empty? (Contact data is only there when the recipient is a Brevo
+     contact.)" Keep the param's name; never add the fallback or rename without the yes. On a
+     yes: `{% if params.FIRSTNAME %}Hi {{ params.FIRSTNAME }},{% elif contact.FIRSTNAME %}Hi {{ contact.FIRSTNAME }},{% else %}Hi,{% endif %}`.
+     No match: no line.
+   - **Wait for the yes on the variables before writing.** When the answer changes the names
+     (a source with its own names, a pasted payload, a correction), show the updated table
+     and wait again. Contact attributes must exist in the account (step 5).
+2. **Pick the output.** **Drag-and-drop is the default for every type**: the user can edit it
+   visually in Brevo later. In step 1's message, ask whether they need HTML instead, and say
+   what HTML changes for this type:
+   - Campaign: drag-and-drop is saved as a campaign template (`email-template-to-dnd`), and the
+     user starts the campaign from it in Brevo. HTML lets `email-campaign-create` create the
+     draft campaign for their list directly.
+   - Transactional: both are saved as a template; HTML is edited in the code editor.
+   - Automation email: only drag-and-drop can be saved (no tool accepts automation HTML).
+
+   Suggest HTML instead only when the email needs what drag-and-drop can't carry from HTML
+   (below), and say why in the question. `{% if %}` and `{% for %}` written in the HTML work in both, and render at send time with
    `params` and contact data: anywhere in an HTML template; in drag-and-drop when each sits
    inside one paragraph or heading. What the conversion doesn't do: turn a whole section
    wrapped in `{% if %}` or `{% for %}` into the editor's display condition or Dynamic content
    block (those row-level tags are lost), and a repeating section with a picture per item has
    no HTML-only form in drag-and-drop. For those, tell the user which editor step to add, or
    choose HTML. **How to say it:** "Loops and conditions work in this template; they just won't become the editor's visual condition or Dynamic content blocks. If you want those native blocks, add them in the editor." Never tell the user that loops or conditions can't be built from HTML.
-3. **Gather the brief** following [copywriting.md](references/copywriting.md): a few
-   questions at most, defaults for the rest, and say what you assumed. Always get a
-   call-to-action URL, or use the brand's site.
+3. **Gather the brief** following [copywriting.md](references/copywriting.md), in step 1's
+   message: a few questions at most, defaults for the rest. Always get a call-to-action URL,
+   or use the brand's site.
 4. **Pick the length and section order.** Short and medium emails follow the opening order
    above. Full-length emails follow a story arc from [story-arcs.md](references/story-arcs.md).
 5. **Collect real data, never invent it:**
    - Contact attributes: from the cache, else call `attributes_get_attributes` once; use only
      attributes that exist, written exactly as returned. Account and senders come from the
      cache the same way.
-   - Event data (automation, transactional): ask for a sample payload, or use the one the user
-     gives. The template language can't do arithmetic, so every amount shown must be a field
-     in the payload.
+   - Event data (automation, transactional): only the variables the user confirmed in step 1,
+     written exactly as confirmed, plus a contact fallback only where step 1's fallback line
+     got a yes. A field the email needs that isn't in that list: ask; never add it silently. Keep the confirmed names as the sample payload. The template language
+     can't do arithmetic, so every amount shown must be a field in the payload.
    - Footer company name and address: from `accounts_get_account` (`companyName`,
      `address`), the same values Brevo's editor fills in, unless the user gives others.
      Plain text; never `{{ company.* }}`: only the editor fills it in, so it renders blank in
@@ -232,7 +296,8 @@ attributes would add one more call without it.
 9. **Check it** with `email-template-check` (type, sample payload, attribute names). Save
    nothing to Brevo from HTML that hasn't been through the check.
 10. **Save, by type** (details in [template-types.md](references/template-types.md)):
-    - Campaign: `email-campaign-create` (draft).
+    - Campaign: drag-and-drop (the default) as a campaign template with
+      `email-template-to-dnd` (below); HTML as a draft campaign with `email-campaign-create`.
     - Transactional, as HTML: confirm name, subject and sender (from `senders_get_senders`,
       an active one) with the user. Warn when the sender's domain isn't authenticated or is a
       free mailbox domain: Gmail and Yahoo bounce that mail (check as `email-test-preview`
@@ -243,27 +308,39 @@ attributes would add one more call without it.
       with its new ID; read it back with `templates_get_smtp_template` only if the user asks.
       Then go to `email-test-preview`: render with sample data, share the preview link and
       wait for the user's yes before any test send.
-    - Changing a saved template (later edits, a new subject or sender): fetch it by ID, edit
-      only the affected lines, check again, show what changes, and on a yes call
-      `templates_update_smtp_template` with only the changed fields, and apply the change to
-      the cached copy. Then render it once with `params: {}`, share the preview link again
-      (`email-test-preview` step 3), and wait for a new yes before any test send: a yes given
-      before the change doesn't cover it. Never create a second template instead.
+    - Changing a saved template (later edits, a new subject or sender): first know its
+      editor. A template saved in this conversation: the cache says. Otherwise ask the user
+      whether it is edited in the drag-and-drop editor or the code editor (no tool returns
+      this). Then edit only the affected lines of the HTML kept with the email (step 8); fetch
+      it by ID only when this conversation didn't write it. Check again, show what changes,
+      and on a yes:
+      - **Drag-and-drop:** `email-template-to-dnd` step 6 (`email_editor_update_template`
+        with the same ID and the whole edited HTML as `html`). **Never send `htmlContent` to
+        `templates_update_smtp_template` for it:** the template loses drag-and-drop editing.
+      - **Code editor:** `templates_update_smtp_template` with only the changed fields.
+      - **Only the sender or activation** (either editor): `templates_update_smtp_template`
+        with only `sender` or `isActive`; that leaves the design as it is.
+
+      Apply the change to the cached copy. Then render it once with `params: {}`, share the
+      preview link again (`email-test-preview` step 3), and wait for a new yes before any test
+      send: a yes given before the change doesn't cover it. Never create a second template
+      instead.
     - Transactional, automation or campaign template, as an editable design:
-      `email-template-to-dnd`. It saves with `email_editor_create_template` and always passes
-      `type` (`template` for a campaign or transactional template, `automation_template` for
-      an automation email; the tool defaults to `automation_template`) and `senderId` (the
-      confirmed sender's ID) whenever a sender is known: without it the template is saved
-      with no sender and can't be sent until one is set in the editor.
+      `email-template-to-dnd`. It saves the HTML in one call (`email_editor_create_template`
+      with `html`) and always passes `type` (`template` for a campaign or transactional
+      template, `automation_template` for an automation email; the tool defaults to
+      `automation_template`) and `senderId` (the confirmed sender's ID) whenever a sender is
+      known: without it the template is saved with no sender and can't be sent until one is
+      set in the editor. It fixes what the conversion report lists before telling the user.
     - Automation email as HTML: no tool accepts it. Give the HTML; the user pastes it
       into a new automation email in Brevo.
-11. **Summarise** in a few lines: type and output, subject, preview text, story arc,
-    variables, conditions and loops used, the brand styles used (kit, typed or neutral), the
-    check result. For a saved transactional template, say it is **inactive**: test sends work
-    as is, live API sends need it active. Offer to activate it (`templates_update_smtp_template`
-    with `isActive: true`, only after the user says yes), or tell them to activate it in
-    Brevo. For drag-and-drop output, add the editor steps left to do. Without a connection,
-    add the placeholder list.
+11. **Report in about five lines:** what was made (type, editor), subject, the template's
+    name, ID and link, and what's left. For a saved transactional template, say it is
+    **inactive** (test sends work, live API sends need it active) and offer to activate it
+    (`templates_update_smtp_template` with `isActive: true`, only after the user says yes).
+    For a transactional or automation email, add one line with the variables used (optional
+    ones marked): the developer sends exactly these. Conditions, story arc and brand styles
+    only when the user asks. Without a connection, add the placeholder list.
 
 ## Refusals and errors
 
@@ -292,5 +369,7 @@ product names, prices, links and images, or use marked placeholders.
   unless the user asks. Summarize them.
 - Describe problems by what the user sees ("the 'Shop the sale' button"), never by
   selectors, block types or internal field names.
-- Always end with the object's name, its ID, a link to it in Brevo, and what the user
-  still has to do there.
+- **Keep it short:** results, not process, one line per finished step; never list what
+  passed. More only for what needs the user's decision (a loss, a warning).
+- End the last reply with the object's name, ID, Brevo link and what is left to do, in
+  about five lines.

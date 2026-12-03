@@ -2,7 +2,7 @@
 name: email-campaign-create
 description: "Creates a Brevo email campaign as a draft. Use when the user wants finished email HTML turned into a campaign for one of their contact lists or segments, with a verified sender (for example \"create the campaign for my VIP list\"). Picks the list and an active sender, confirms, creates the draft, and reports its ID and link. Never sends or schedules - it shows a \"Ready to send\" summary and the user sends it from Brevo. Use after email-template-write and email-template-check."
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   status: beta
   author: brevo
 ---
@@ -64,7 +64,7 @@ connection doesn't offer it (connection rules below).
 - Follow the steps in order. Don't skip, merge or reorder them, and don't add steps this skill
   doesn't have.
 - Use only the tools this skill names, with the arguments it describes. Never invent a tool, a
-  parameter, an ID or an email address; ask the user instead, one question at a time.
+  parameter, an ID or an email address; ask the user instead; batch open questions.
 - Before anything is created, changed or sent, say in plain words what will happen and wait for
   the user's yes. A yes covers only what you described.
 - Read each Brevo object once per conversation and reuse it. Re-read only after something
@@ -90,8 +90,9 @@ account **and** sub-account ID (none for the main account), and note when you fe
 
 - **A failed fetch never blocks.** Skip the check that needed it, say so in one line ("I
   couldn't read your contact attributes, so that check was skipped"), and go on.
-- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 on a
-  cached template: drop it from the cache and tell the user it no longer exists. A 429 on
+- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 when
+  reading a cached template: drop it from the cache and tell the user it no longer exists.
+  A 404 on an update is not that: keep the cache and follow the skill's error table. A 429 on
   the brand kit: keep the cached kit and say the hourly limit is reached.
 - **"What do you have cached?"** List each entry (what, account, when fetched) without
   secrets. **"Refresh"** clears everything; fetch again as each step needs it.
@@ -202,5 +203,7 @@ in Brevo. Offer a test first with `email-test-preview`.
   unless the user asks. Summarize them.
 - Describe problems by what the user sees ("the 'Shop the sale' button"), never by
   selectors, block types or internal field names.
-- Always end with the object's name, its ID, a link to it in Brevo, and what the user
-  still has to do there.
+- **Keep it short:** results, not process, one line per finished step; never list what
+  passed. More only for what needs the user's decision (a loss, a warning).
+- End the last reply with the object's name, ID, Brevo link and what is left to do, in
+  about five lines.

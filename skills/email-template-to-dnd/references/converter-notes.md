@@ -1,7 +1,8 @@
 # What converts cleanly
 
 How Brevo's HTML-to-design conversion reads email HTML, and how to write HTML it reads well.
-These are rules for the HTML; the conversion itself happens on Brevo's side.
+These are rules for the HTML; the conversion itself happens on Brevo's side, when the HTML is
+sent as `html` to the create or update template tool.
 
 ## The email container
 
@@ -18,11 +19,14 @@ above and below the email: write `0px`.
 
 ## Sections and blocks
 
-- Each `<tr>` directly inside the 600px table is one section (one row in the editor).
+- Each `<tr>` directly inside the 600px table is one section (one row in the editor). Give
+  each part of the email (header, hero, body, each content block, footer) its own
+  `<tr><td>`: HTML with everything in one cell becomes a single section that is hard to edit.
+- The background colour and padding of that `<td>` become the section's.
 - Only the **first** `<td>` of a section row is read. Put the whole section in one cell.
 - A section whose first cell is hidden (`display:none`, or `max-height:0` with
   `overflow:hidden`) is skipped. Every `display:none` element is removed first, which is why
-  the hidden preheader is dropped: pass its text as `previewText`.
+  the hidden preheader is dropped (`notKept.hidden`): pass its text as `previewText`.
 - A row that holds only whitespace with `font-size:0` or `line-height:0` is a spacer: it isn't
   a row, its height replaces the bottom padding of the row above.
 - Inside a section cell:
@@ -36,7 +40,13 @@ above and below the email: write `0px`.
 - **Lists are dropped:** `<ul>`, `<ol>`, `<li>` have no block. Use `<p>` lines.
 - Column widths come from the `width` attributes of the column cells. A cell without one isn't
   treated as a column.
-- Styles are read from inline `style` attributes. A `<style>` block isn't read for layout.
+- Styles are read from inline `style` attributes. The rules of a `<style>` block are first
+  copied onto the elements they match (class-based styles work), except `@media` (mobile,
+  dark mode), `:hover` and other states, and `@font-face` or `@import`: those are listed in
+  `notKept.styleRules`. An unclosed brace in a `<style>` block stops every rule from being
+  copied (`notKept.styleRules.warning`): keep each block closed.
+- Content inside `<!--[if mso]>` comments (Outlook only) is removed and listed in
+  `notKept.outlookOnly`; move it into the normal HTML if it matters.
 
 ## Spacing
 

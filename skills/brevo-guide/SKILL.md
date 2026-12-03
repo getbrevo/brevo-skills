@@ -2,7 +2,7 @@
 name: brevo-guide
 description: Use when the user asks for something in Brevo (email, SMS, WhatsApp, contacts, CRM and so on) and you don't already have a Brevo skill for the job, or when they ask what Brevo skills or guides exist, or where to get, install or update them. Loads the current skill text from the Brevo MCP server with its get_brevo_guide tool, which works in every client with nothing to install, and says where to install the skills once if the user wants them without a tool call. Never asks for an API key.
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   status: beta
   author: brevo
 ---
@@ -74,5 +74,7 @@ the source for the text you follow.
   unless the user asks. Summarize them.
 - Describe problems by what the user sees ("the 'Shop the sale' button"), never by
   selectors, block types or internal field names.
-- Always end with the object's name, its ID, a link to it in Brevo, and what the user
-  still has to do there.
+- **Keep it short:** results, not process, one line per finished step; never list what
+  passed. More only for what needs the user's decision (a loss, a warning).
+- End the last reply with the object's name, ID, Brevo link and what is left to do, in
+  about five lines.

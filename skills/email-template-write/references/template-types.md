@@ -42,13 +42,13 @@ no send without an explicit yes.
 
 ## Output: HTML or drag-and-drop
 
-Every type can be saved as HTML, and HTML keeps all loops and conditions exactly. Choose
-drag-and-drop when the user wants to edit the design visually later.
+Drag-and-drop is the default for every type, so the user can edit the design visually later;
+ask whether they need HTML instead. HTML keeps all loops and conditions exactly.
 
 | Choose | When |
 | --- | --- |
-| HTML (default) | The user only needs it sent, or the email needs conditions or loops around whole sections, or repeating rows with a picture per item that must work without a step in the editor |
-| Drag-and-drop | The user wants to edit the design visually later |
+| Drag-and-drop (default) | Unless the user asks for HTML or the email needs what HTML alone carries (next row) |
+| HTML | The user asks for it (for a campaign: to have the draft campaign created directly), or the email needs conditions or loops around whole sections, or repeating rows with a picture per item that must work without a step in the editor |
 
 ### Drag-and-drop rules
 
@@ -94,9 +94,14 @@ Write it like this:
 
 ## Transactional templates: specifics
 
-- **Agree the `params` shape first** and write variable names exactly as the developer sends
-  them (case-sensitive): `{{ params.order_id }}`, nested `{{ params.shipping.address.city }}`,
+- **Agree the `params` shape first** (`email-template-write` step 1: where the data comes
+  from, and the variables table the user confirms) and write variable names exactly as the
+  developer sends them (case-sensitive): `{{ params.order_id }}`, nested `{{ params.shipping.address.city }}`,
   by index `{{ params.items.0.name }}`. A name that doesn't match renders empty, with no error.
+- **A param with the same name as a contact attribute** (`params.FIRSTNAME`, `FIRSTNAME`):
+  offer the param first with the contact's value as fallback (`{% if params.X %}...{% elif contact.X %}...{% else %}...{% endif %}`),
+  only after the user says yes. The contact value is there only when the recipient is a Brevo
+  contact with that attribute filled in.
 - **Keep a sample payload** with the HTML, using every placeholder, plus one variant with
   empty lists and missing optional keys. `email-template-check` reads the email against both.
   Use an optional key only inside an `{% if %}` that tests it
@@ -134,10 +139,11 @@ Safe layouts:
 
 ## Automation emails: event data
 
-- `params.*` is the trigger's event data. Its shape depends on the event. Ask the user for a
-  sample payload or the event definition. Without one, use keys that read clearly
-  (`params.items[].name`, `params.items[].price`, `params.cart_url`), mark them as
-  assumptions in the summary, and keep them in one sample payload the user can correct.
+- `params.*` is the trigger's event data. Its shape depends on the event. Ask which event
+  triggers the email and for a sample payload or the event definition (`email-template-write`
+  step 1). Without one, propose keys that read clearly (`params.items[].name`,
+  `params.items[].price`, `params.cart_url`) in the variables table, and write only after the
+  user confirms them.
 - One sample payload per automation email.
 - An automation email that uses no `params.*` needs no sample; say so.
 - Include `{{ unsubscribe }}`: no footer is added.

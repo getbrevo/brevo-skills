@@ -1,27 +1,28 @@
 ---
 name: email-template-to-dnd
-description: Turns email HTML into a design that opens in Brevo's drag-and-drop editor, and saves it as a template. Use when the user wants an email they can edit visually in the drag-and-drop editor, wants HTML imported as an editable design, or wants an automation email, transactional or campaign template saved as a design. Explains how to write HTML that converts cleanly, converts it with Brevo's HTML-to-design conversion (email_editor_convert_html), tells the user what the conversion changed or dropped, saves the design unchanged after the user confirms, and lists the editor steps left to do.
+description: Turns email HTML into a design that opens in Brevo's drag-and-drop editor, and saves it as a template. Use when the user wants an email they can edit visually in the drag-and-drop editor, wants HTML imported as an editable design, or wants an automation email, transactional or campaign template saved as a design. Explains how to write HTML that converts cleanly, saves it in one call (email_editor_create_template with the HTML, converted on Brevo's side), fixes what the conversion report says was lost or left out, tells the user in one or two sentences what is left, and lists the editor steps left to do.
 metadata:
-  version: 1.0.0
+  version: 1.2.0
   status: beta
   author: brevo
 ---
 # Email HTML to drag-and-drop design
 
-Turns finished email HTML into a drag-and-drop design with Brevo's own HTML-to-design
-conversion, checks that the design still says and links the same as the HTML, and saves it
-as a template in the drag-and-drop editor. It never writes a design by hand, never sends, and
-saves transactional templates inactive.
+Saves finished email HTML as a template in Brevo's drag-and-drop editor. Brevo converts the
+HTML into a design in the same call and reports what it couldn't keep; you fix what you can,
+then tell the user what is left. It never writes a design by hand, never sends, and saves
+transactional templates inactive.
 
 | Step | Tool |
 |---|---|
 | Name the account | `accounts_get_account` |
-| Convert the HTML into a design (saves nothing) | `email_editor_convert_html` |
 | Pick an active sender | `senders_get_senders` |
-| Save the design as a template | `email_editor_create_template` |
-| Read the saved template back | `templates_get_smtp_template` |
-| Fix the sender, or activate after a yes | `templates_update_smtp_template` |
 | Check the sender's domain is authenticated | `domains_get_domains` |
+| Save the HTML as a drag-and-drop template | `email_editor_create_template` |
+| Fix it, or change it later (content, subject, preview text, sender) | `email_editor_update_template` |
+| Read a template this conversation didn't write | `templates_get_smtp_template` |
+| Fix a missing sender email, or activate after a yes | `templates_update_smtp_template` |
+| Only to preview the design or the report without saving | `email_editor_convert_html` |
 
 If a tool a step needs isn't in your tool list, stop that step and tell the user their Brevo
 connection doesn't offer it (connection rules below). Never build a design yourself instead.
@@ -65,7 +66,7 @@ connection doesn't offer it (connection rules below). Never build a design yours
 - Follow the steps in order. Don't skip, merge or reorder them, and don't add steps this skill
   doesn't have.
 - Use only the tools this skill names, with the arguments it describes. Never invent a tool, a
-  parameter, an ID or an email address; ask the user instead, one question at a time.
+  parameter, an ID or an email address; ask the user instead; batch open questions.
 - Before anything is created, changed or sent, say in plain words what will happen and wait for
   the user's yes. A yes covers only what you described.
 - Read each Brevo object once per conversation and reuse it. Re-read only after something
@@ -91,8 +92,9 @@ account **and** sub-account ID (none for the main account), and note when you fe
 
 - **A failed fetch never blocks.** Skip the check that needed it, say so in one line ("I
   couldn't read your contact attributes, so that check was skipped"), and go on.
-- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 on a
-  cached template: drop it from the cache and tell the user it no longer exists. A 429 on
+- **Errors:** a 5xx is retried once, then the user is told it is on Brevo's side. A 404 when
+  reading a cached template: drop it from the cache and tell the user it no longer exists.
+  A 404 on an update is not that: keep the cache and follow the skill's error table. A 429 on
   the brand kit: keep the cached kit and say the hourly limit is reached.
 - **"What do you have cached?"** List each entry (what, account, when fetched) without
   secrets. **"Refresh"** clears everything; fetch again as each step needs it.
@@ -111,7 +113,9 @@ attributes would add one more call without it.
 - **The HTML**, written for drag-and-drop output with `email-template-write` and checked with
   `email-template-check`, or HTML the user brings from elsewhere (another tool, an old
   template). Read [converter-notes.md](references/converter-notes.md) for what converts
-  cleanly.
+  cleanly. In short: each part of the email (header, hero, body, footer) is its own row
+  (`<tr><td>`) of the main 600px table, since each row becomes one editor section; keep
+  `<style>` blocks closed.
   The editor's Style tab is taken from the first paragraph, heading, button and coloured
   link, so brand fonts and colours become the template's styles only when they sit there
   (`email-template-write` writes them that way).
@@ -123,54 +127,11 @@ attributes would add one more call without it.
   `previewText` is what reaches the inbox), **sender** (an active one from the cached
   senders, else `senders_get_senders`; never invent one; warn when its domain isn't
   authenticated or is a free mailbox domain, as `email-test-preview` step 4 describes) and
-  **editor language** (`en`, `fr`, `de`, `it` or `pt`).
+  **editor language** (`en`, `fr`, `de`, `it` or `pt`: the email's language when it is one
+  of these, else `en`). Take them from the answers to `email-template-write` step 1; ask only
+  for what is still missing.
 
-## 2. Convert
-
-Call `email_editor_convert_html` once. It saves nothing.
-
-| Input | Value |
-|---|---|
-| `html` | The HTML as written; don't trim or "fix" it in the call. Required, not blank, at most 2 MiB |
-| `name`, `subject` | The template name and subject, stored on the design |
-| `format` | Leave it out (`json`, the default). Never `yaml`: that is a readable string the save tool doesn't accept |
-| `normalize` | Leave it out (on by default): the HTML is first rewritten into shapes the converter understands. Send `false` only when the user asks to convert the HTML exactly as written. HTML over 128 KiB is never normalized |
-| `subaccount_id` | On a sub-account |
-
-It returns `design` (the editor's design, an object) and `normalizer`: `applied` (whether
-the rewrite ran), `changes` (each `rule`, `where`, `what`), `dropped` (content that was
-removed), `remaining` (problems left in the HTML) and `warning` (for example: too large to
-normalize).
-
-- Keep `design` out of the chat, and never change it: it goes unmodified into step 4.
-- A refused conversion: follow "Refusals and errors" below. Only a 422 counts as a fix round
-  (fix the HTML, convert again, at most 3 rounds).
-
-## 3. Check nothing was lost
-
-**Report the normalizer first.** Before asking to save, tell the user in plain words about
-everything in `normalizer.dropped` (content removed) and `normalizer.remaining` (problems
-left), and any `normalizer.warning`. Summarise `changes` in one line (how many, of what
-kind). Empty lists: say the rewrite dropped nothing. No `normalizer` in the response
-(`normalize: false`): say the HTML was converted as written.
-
-Then compare the design with the HTML. Look for:
-
-- Text: every heading, price, date and number of the HTML is in the design.
-- Links and images: every link address and image of the HTML is there, on the same text.
-- Order: sections and blocks in the same order. Expected differences: a first view-in-browser
-  row the converter adds (hidden, not in the sent email), and each button moved into its own
-  row below its text (the gap above it stays the same).
-- Template tags: every `{{ }}` and `{% %}` tag is still there. Tags that sat between section
-  rows are lost (the rows then show to every contact, a loop shows once with literal tags):
-  move them inside one `<p>` and convert again.
-- Lists (`ul`, `ol`) dropped, the hidden preheader dropped: expected for the preheader; for a
-  list, rewrite it as `<p>` lines.
-
-When something is lost and you can't fix it in the HTML within 3 rounds, tell the user exactly
-what is missing. Never hand over a design that lost content as if it were fine.
-
-## 4. Confirm and save
+## 2. Confirm and save
 
 Saving creates an inactive draft; it isn't approval of the look. The user sees the email at
 the preview link (step 5) before any test send. Show, in one message, and ask "Save it?":
@@ -184,71 +145,109 @@ Save as a drag-and-drop template:
 ```
 
 On a yes, call `email_editor_create_template` once with `name` (at most 100 characters),
-`type` (always: `template` or `automation_template`), `subject`, `previewText`, `senderId`
-(the confirmed sender's ID; always pass it when a sender is known, or the template is saved
-with no sender), `senderName` (that sender's own name, from `senders_get_senders`), `locale` and `newsletterContent` = the `design` object exactly
-as `email_editor_convert_html` returned it: never the YAML form, never edited. The save
-neither checks nor repairs it. It returns the new template's `id`. No HTML tags in name,
-subject, preview text or sender name (merge tags are fine). A refusal usually means a broken template tag, for example `{% else %}` inside a
-`{% for %}`: fix the HTML, convert again, retry once.
+`type` (always), `subject`, `previewText`, `senderId` and `senderName` (the confirmed
+sender's ID and own name; always pass them when a sender is known, or the template is saved
+with no sender), `locale` and `html` = the HTML as written. Leave `normalize` out (on by
+default); send `false` only when the user asks to convert the HTML exactly as written. Never
+send `newsletterContent` with `html`, and never convert first to copy a design back. No HTML
+tags in name, subject, preview text or sender name (merge tags are fine).
 
-**Read it back and check the sender.** The save can store the sender ID without the sender
-email, and may not keep the sender name you pass. A template with no sender email fails
-every send, test sends included, with "From field is missing". Call
-`templates_get_smtp_template` with the new ID and look only at `sender`: the reply carries
-the whole HTML, which never goes into the chat.
+It returns `id`, `sender` and `conversion`. Keep the HTML and the reply out of the chat.
 
-- `sender.email` empty, or `sender.name` not the confirmed sender's name: call
-  `templates_update_smtp_template` with `sender` = `{"id": <the confirmed sender id>,
-  "name": "<that sender's name>"}`. Don't read it back again: its success response, plus the
-  sender email (`fromEmail`) in the `params: {}` render that `email-test-preview` makes next,
-  confirm it; if that render still shows no sender email, say so.
+**Check the sender in the reply.** A template with no sender email fails every send, test
+sends included, with "From field is missing". `sender.email` empty, or `sender.name` not the
+confirmed sender's name: call `templates_update_smtp_template` with `sender` = `{"id": <the
+confirmed sender id>, "name": "<that sender's name>"}`. Don't read the template back.
 
-Cache the template as read back (with any sender fix applied). The new template opens at
-`https://app.brevo.com/templates/email/edit/<id>`. A transactional
-template is created **inactive**: test sends work, live sends need it active. Activate it only
-after the user says yes (`templates_update_smtp_template` with `isActive: true`), or tell them
-to activate it in Brevo.
+Cache the template (with any sender fix applied). It opens at
+`https://app.brevo.com/templates/email/edit/<id>`.
+
+## 3. Fix what the conversion report lists
+
+Read `conversion` and fix before telling the user anything; the yes to "Save it?" covers these
+fix rounds, so don't ask again. Each fix edits only the affected
+lines of the HTML, then calls `email_editor_update_template` with the same `templateId` and
+the whole `html` again (the update replaces the whole design). At most 3 rounds; never create
+a second template.
+
+| In `conversion` | Fix |
+|---|---|
+| `lost` (`texts`, `links`, `images`, `tags`): in the HTML sent, not in the HTML saved | Simplify that part, as [converter-notes.md](references/converter-notes.md) describes. A URL that only gained `https://` is fine, and so is text also listed in `notKept.hidden` (the row below handles it). A lost tag sat between rows or across cells: move it inside one `<p>`. A lost list: `<p>` lines |
+| `notKept.styleRules.warning` (an unclosed brace) | Close the brace in the `<style>` block |
+| `normalizer.dropped` (for example an image or a second link removed from a button) | Move the image or link to its own row |
+| `notKept.hidden` (usually the preheader) | Its text goes in `previewText` (send it in the update if it isn't there yet); remove the hidden element from the HTML. No round just for this when `previewText` already has it |
+
+**Then tell the user what is left, in one or two sentences, not a list:** mobile or
+dark-mode styles (`notKept.styleRules.notCopied` reasons `mobile`, `dark-mode`: not supported
+yet), Outlook-only content (`notKept.outlookOnly`), anything still in `lost` or
+`normalizer.remaining`. Hover effects and font imports need no mention. Nothing left: say
+"Saved; nothing was lost". Never present a template that lost content as if it were fine.
+
+## 4. Activate only after a yes
+
+A transactional template is created **inactive**: test sends work, live sends need it
+active. Activate it only after the user says yes (`templates_update_smtp_template` with
+`isActive: true`), or tell them to activate it in Brevo.
 
 ## 5. Tell the user what is left in the editor
 
 Read [native-blocks.md](references/native-blocks.md) and list only the steps this email needs.
 Loops and conditions inside text blocks already work; the editor steps are only for native
 blocks: display conditions if the user wants a whole section shown to some contacts, a
-Dynamic content block for a picture per item, Video or Product blocks to swap in, checking the Social block after the first open,
-and picking the brand's uploaded font in the Style tab when the brand kit has one (HTML
-carries only its fallback).
-Then go to `email-test-preview`: render with sample data, share the preview link above and
+Dynamic content block for a picture per item, Video or Product blocks to swap in, checking the
+Social block after the first open, and picking the brand's uploaded font in the Style tab when
+the brand kit has one (HTML carries only its fallback).
+Then go to `email-test-preview`: render with sample data when it has template logic, share the preview link above and
 wait for the user's yes before any test send.
+
+## 6. Change a saved design
+
+For a later change to a drag-and-drop template (this conversation saved it, or the user says
+it is one). Updating works only on drag-and-drop templates without an A/B test or multiple
+languages; for those, tell the user to change it in Brevo's editor.
+
+1. Edit only the affected lines of the HTML kept with the email (`email-template-write`
+   step 8), and check it again (`email-template-check`). A template this conversation didn't
+   write: read its HTML (`htmlContent`) once with `templates_get_smtp_template`, edit that, and
+   send it as `html` in the next step; it may convert less cleanly, so say so.
+2. Show what changes and ask "Update it?". On a yes, call `email_editor_update_template`
+   once with `templateId` (the same ID) and only what changed: `html` = the whole edited HTML
+   when the content changed (even a small fix resends all of it); `subject`, `previewText`,
+   `name`, `senderId` and `senderName` only when they changed.
+3. Fix what `conversion` lists (step 3).
+4. Never send `htmlContent` to `templates_update_smtp_template` for a design: the template
+   then loses drag-and-drop editing. That tool is only for `sender` (step 2's fix) and
+   `isActive`.
+
+Then render it once with `params: {}` when it has template logic, share the preview link again and wait for a new yes
+before any test send (`email-test-preview` step 3).
 
 ## Refusals and errors
 
-Conversion (`email_editor_convert_html`):
-
 | Response | Meaning | What to do |
 |---|---|---|
-| 400 | A required input is missing or wrong (blank `html`, an unknown value) | Fix the call; don't count it as a round. If it still fails, show the error and stop |
-| 413 | HTML over 2 MiB | Shorten the email (fewer sections, smaller inline content), convert again |
-| 422 | The HTML can't be converted: no email container table, a broken template tag, or content the converter can't place | Explain in plain words, fix the HTML, convert again. Counts as a round; at most 3 |
-| 5xx | Brevo-side failure | Retry once; then tell the user it failed on Brevo's side, not because of their email |
-
-Save and other calls:
-
-| Response | Meaning | Tell the user |
-|---|---|---|
-| Save refused with a template error | A tag is broken (often `{% else %}` inside `{% for %}`) | Which tag; fix, convert, retry once |
+| 400 | A wrong input: HTML in a text field, both `html` and `newsletterContent`, a sender not in the account, or (update) a template not built in the drag-and-drop editor | Fix the call; don't count it as a round. If it still fails, show the error and stop |
+| 413 | HTML over 2 MiB | Shorten the email (fewer sections, smaller inline content), send again |
+| 422 | The HTML can't be converted (no email container table, nothing it could keep) | Explain in plain words, fix the HTML, send again. Counts as a round; at most 3 |
+| A template error | A tag is broken (often `{% else %}` inside `{% for %}`) | Name the tag, fix it, retry once |
+| 403 on update, about a campaign | The campaign is being sent or was sent | Say it can't be changed |
+| 5xx | Brevo-side failure | An update: retry once. A create: don't retry, since it may have saved; tell the user it failed on Brevo's side, not because of their email, and ask them to check the templates list for it before saving again |
+| 404 on update ("Invalid route") | Updating isn't available on this connection right now; the template is still there | Don't retry or work around it. Tell the user what you would have fixed and that they can change it in Brevo's editor, and keep the template in the cache |
 | 401, or 403 about the login | Connection expired | Reconnect Brevo in the agent's settings |
 | 403 "required scope not present" | The connection doesn't allow this action | Say so; reconnecting won't help. Skip the step |
 
 ## Requirements
 
-- `email_editor_convert_html` converts only; `email_editor_create_template` saves.
-  `templates_update_smtp_template` fixes a missing sender email and activates a template;
+- `email_editor_create_template` converts and saves in one call, with `html`;
+  `email_editor_update_template` replaces a saved design in place, also with `html`.
+  `email_editor_convert_html` saves nothing: use it only when the user wants to see the
+  design or the report before saving.
+- `templates_update_smtp_template` fixes a missing sender email and activates a template;
   `domains_get_domains` says whether the sender's domain is authenticated. On a
   sub-account, every call passes `subaccount_id`.
-- `email_editor_create_template` creates the template directly from the design (no campaign is
-  created first). It accepts the types `template` and `automation_template` only. To send the
-  design as a campaign, the user picks the saved template when creating the campaign in Brevo.
+- `email_editor_create_template` accepts the types `template` and `automation_template`
+  only. To send the design as a campaign, the user picks the saved template when creating
+  the campaign in Brevo.
 
 ## Output rules
 
@@ -258,5 +257,7 @@ Save and other calls:
   unless the user asks. Summarize them.
 - Describe problems by what the user sees ("the 'Shop the sale' button"), never by
   selectors, block types or internal field names.
-- Always end with the object's name, its ID, a link to it in Brevo, and what the user
-  still has to do there.
+- **Keep it short:** results, not process, one line per finished step; never list what
+  passed. More only for what needs the user's decision (a loss, a warning).
+- End the last reply with the object's name, ID, Brevo link and what is left to do, in
+  about five lines.
