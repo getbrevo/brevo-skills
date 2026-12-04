@@ -4,6 +4,52 @@ All notable changes to this project are listed here. Versions follow
 [semantic versioning](https://semver.org/); each skill also has its own version in its
 `skill.json`.
 
+## 1.7.0 (unreleased)
+
+### Changed
+
+- `automation-create` 1.5.0: an existing email template is found with `automation_get_templates`
+  using `search` (its name) and a small `limit`: it lists the templates the automation editor
+  offers, without their HTML, and says whether each is active and has a sender. With no match,
+  the guide retries with `status` `all` and says the template is inactive; for a number, it checks
+  the returned `id`. Only when that tool isn't available or answers 404 does the guide fall back to
+  `templates_get_smtp_templates` (still the `x-lookup` of `send_email.template_id`), with a small
+  `limit`, a name filter, and only `id`, `name`, `subject` and `sender` read, never the HTML.
+- `automation-create` 1.5.0: a template that uses `{{ params.* }}` needs `event_data` unless
+  every trigger is an event; the guide asks which event's data the email shows
+  (`latest_event_instance` works with any trigger) and explains the `event_variables_unset` warning.
+- `automation-create` 1.5.0: `send_email.sender` (`email` of an active sender from
+  `senders_get_senders`, optional `name`) sets the sender and name on the automation's copy of
+  the template, never on the source template; a template without a sender can then send. The
+  `template_no_sender` and `template_default_sender_name` warnings offer it. A step that keeps a
+  saved template linked to the template library refuses it (set the sender in the Brevo editor,
+  or pick another template). When changing `template_id`, the new template's sender applies even
+  if `sender` is sent back as read, with the `template_sender_applied` warning when it differs
+  (send `sender` again in a second edit to keep the old one); a new template without a sender
+  keeps the `sender` sent back.
+- `automation-create` 1.5.0: `send_email.reply_to`, fixed `cc` and `bcc` addresses with `emails`
+  (at most 50, each once; exactly one of `contact_attribute` or `emails`), and
+  `send_window.best_time` (send each email at the contact's best time; email only, never with
+  `days` or `exact_date_time`, plan-gated with `restricted_by_plan`). All are read back and can be
+  changed on their own in an edit. UTM tracking, the update profile form, the unsubscribe page and
+  attachments are template settings: the guide says to set them on the template.
+- `automation-create` 1.5.0: the most variants of a `percentage_split` and branches of a
+  `conditional_split` is the catalog's `max_branches` for the account, never assumed to be 10.
+  When the catalog has no `max_branches`, 2 branches always work; for more, validate answers
+  `restricted_by_plan` with the limit, or 503 when the plan can't be read.
+- `automation-create` 1.5.0: a `wait_until_event` `source` is the catalog category the event is
+  listed under, matched without regard to case. `destination_inactive` also covers a paused
+  target and an incomplete `step_id`; the guide says contacts skip the step until the target is
+  active.
+- `automation-create` 1.5.0: new warnings relayed to the user: `template_default_sender_name`
+  (the template has no sender name of its own), `mailbox_contact_owner` (a one-to-one email from
+  the contact owner's mailbox; a shared mailbox is the default), `loyalty_program_unscoped` (a
+  loyalty trigger starts for every program; the program is set in the Brevo editor) and
+  `whatsapp_template_preview_unavailable` and `template_sender_applied` (after a `template_id`
+  change, the email sends from the new template's sender).
+- The `automation-create` guidance on event variables, `max_branches`, the new warnings and the
+  new email settings depends on the automation API supporting them.
+
 ## 1.6.0 (unreleased)
 
 ### Changed

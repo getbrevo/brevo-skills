@@ -9,13 +9,19 @@ adds what to look up, what to ask and how to read the answers.
 
 | Need | Do |
 |---|---|
-| An existing template (`send_email.template_id`) | `templates_get_smtp_templates`, with a small `limit` (5 to 10) and the template's name from the user as a filter where the tool takes one: each template comes with its whole HTML, so a large page doesn't fit in your context. Read only `id`, `name`, `subject` and `sender`, and never repeat the HTML |
-| A new email | Write it with `email-template-write`, check it with `email-template-check`, and save it with `email_editor_create_template` as an `automation_template` (see `email-template-to-dnd`), always with the `senderId` and `senderName` of an active sender from `senders_get_senders`: the automation sends from that sender, and a template without one warns `template_no_sender` and cannot send |
-| A sender | `senders_get_senders`. Each email template needs an active sender before the automation can send it |
+| An existing template (`send_email.template_id`) | Prefer `automation_get_templates` with `search` (the template's name, or its ID when the user gives a number) and a small `limit` (5 to 10): it lists the templates the automation editor offers, without their HTML. No match: retry with `status` `all`, and if it is found there, tell the user the template is inactive. A number can also match a name, so check that the returned `id` equals it. Copy the `id` as it is; prefer a template with `status` active and `has_sender` true, otherwise the step warns `template_inactive`, or `template_no_sender` unless it sets `send_email.sender`. Only if `automation_get_templates` isn't available or answers 404, use `templates_get_smtp_templates` (the `x-lookup`) with a small `limit` (5 to 10) and the template's name as a filter where the tool takes one: each template comes with its whole HTML, so a large page doesn't fit in your context. Read only `id`, `name`, `subject` and `sender`, and never repeat the HTML |
+| A new email | Write it with `email-template-write`, check it with `email-template-check`, and save it with `email_editor_create_template` as an `automation_template` (see `email-template-to-dnd`), preferably with the `senderId` and `senderName` of an active sender from `senders_get_senders`: the automation sends from the template's sender unless the step sets `send_email.sender`, and a template with neither warns `template_no_sender` and cannot send |
+| Sender for the template | `senders_get_senders`: an active one, for the template or for `send_email.sender`. The email needs one of them before the automation can send it |
+| Sender for the step (`send_email.sender`) | Left out, the email goes out from its template's sender. To send from another sender or under another name, set `send_email.sender`: `email` of an active sender from `senders_get_senders` (`sender_not_found` otherwise), optional `name` (left out, the sender's own). It is written on the automation's copy, never on the source template, and also works for a template without a sender (no `template_no_sender`). In an edit, changing only `sender` keeps the copy. A step that keeps a saved template linked to the template library refuses it (`unsupported_setting`): change it in the Brevo editor, or pick another `template_id` to get a copy |
 
 Each template is copied for the automation: later edits to the source template don't change
 it. A saved template that the account's automations can't use is refused with
 `not_available`: offer one of its automation templates instead.
+
+UTM tracking, the update profile form, the unsubscribe page and attachments aren't step
+settings: they belong to the email template, and the automation's copy keeps the source
+template's. If the user asks for one, tell them to set it on the template in Brevo (for a step
+already saved, on that email in the Brevo automation editor).
 
 ## Optional email settings
 
@@ -23,10 +29,15 @@ Add them only when the user mentions them:
 
 - `tags`: a non-empty array of unique, non-empty strings.
 - `frequency_cap: true`: applies the account's email frequency cap to this email.
-- `cc` and `bcc`: `{"contact_attribute": "<name>"}`, the exact name of a **text** attribute
-  from `attributes_get_attributes` that holds an email address, matched like any attribute
-  name (another case only when a single attribute matches). Fixed addresses aren't supported:
-  say so if the user gives one, and offer a text attribute or leaving it out.
+- `reply_to`: an email address replies go to; left out, replies go to the sender.
+- `cc` and `bcc`: exactly one of `contact_attribute` or `emails`.
+  `{"contact_attribute": "<name>"}` is the exact name of a **text** attribute from
+  `attributes_get_attributes` that holds an email address, matched like any attribute name
+  (another case only when a single attribute matches). `{"emails": ["a@example.com"]}` is
+  fixed addresses, at most 50, each listed once.
+- `send_window: {"best_time": true}`: sends each email at the contact's best time. Email only,
+  never with `days` or `exact_date_time`; needs an Enterprise, paid or Pro plan, else
+  `restricted_by_plan`. It is read back as `best_time: true`.
 
 ## Send window (email, SMS, WhatsApp, push, one-to-one email)
 
@@ -53,6 +64,12 @@ reads back as `event_triggered_automation`); other workflows get no event data.
 `event_triggered_automation`, or a webhook's `include_event_data`, with no event trigger
 gives the warning `event_data_unavailable`: the variables stay empty for contacts that didn't
 start from an event, so tell the user and offer `latest_event_instance` (or an event trigger).
+
+A template (or SMS text) whose content uses `{{ params.* }}` needs `event_data` unless every
+trigger is an event. You know this for a template or SMS text you wrote; for an existing template
+you can't see its content, so the signal is validate's warning `event_variables_unset`.
+`latest_event_instance` (`source` + `event_name`) works with any trigger: ask the user which
+event's data the email shows; don't guess one.
 
 ## SMS
 
@@ -94,9 +111,13 @@ schema says). Write the subject and HTML with the user.
 
 ## One-to-one email (`send_one_to_one_email`)
 
-- `mailbox_id`: a shared mailbox from `mailboxes_get_shared_mailboxes` (private ones are never
-  listed), or the contact owner's default mailbox, as the step schema says. One with
-  `reauthRequired` true may fail to send until it is reconnected in Brevo: tell the user.
+- `mailbox_id`: the id of a shared mailbox from `mailboxes_get_shared_mailboxes` (private
+  ones are never listed), unless the user asks to send from the contact owner's mailbox. The
+  value for that, as the step schema names it (`contact_owner_default_mailbox`), stores no
+  shared mailbox and warns `mailbox_contact_owner`: each email goes from the contact owner's
+  default mailbox (the account's fallback one for a contact without an owner); tell the user.
+  A mailbox with `reauthRequired` true may fail to send until it is reconnected in Brevo:
+  tell the user.
 - The step sends its `subject` and `message` as they are. For a mailbox template, pick it with
   `mailboxes_get_mailbox_templates`, read it with `mailboxes_get_mailbox_template`, and copy
   `subject` into `subject`, `htmlContent` into `message` and `id` into `template_id`, as the
@@ -115,11 +136,16 @@ left unchanged, below):
 
 | Warning | Means | Offer |
 |---|---|---|
-| `template_no_sender`, `template_inactive` | The email template has no sender, or is inactive: it can't send | A template with an active sender, before activating |
+| `template_no_sender`, `template_inactive` | The email template has no sender, or is inactive: it can't send | A template with an active sender, or (`template_no_sender`) `send_email.sender`, before activating |
+| `template_default_sender_name` | The email template has no sender name of its own: it goes out under the account sender's name. It doesn't appear once the step sets `sender` | Keep it, or `send_email.sender` with the name the user wants and an active sender from `senders_get_senders` (see "Sender for the step" above) |
+| `mailbox_contact_owner` | The one-to-one email sends from each contact owner's default mailbox, not a shared one | Keep it, or a shared mailbox from `mailboxes_get_shared_mailboxes` |
 | `unicode_needed` | The SMS text has characters outside the GSM alphabet while `unicode` is false | `unicode: true`, or plain characters |
 | `us_compliance_off` | `organisation_prefix` or `unsubscribe_instructions` were sent without `manage_us_compliance: true`; they are not stored | Turn it on, or drop them |
 | `event_data_unavailable` | Not every trigger is an event, so event variables (or a webhook's event data) stay empty for contacts that didn't start from one | `latest_event_instance`, or an event trigger |
+| `event_variables_unset` | The template (or SMS text) uses `{{ params.* }}` but the step has no `event_data` and not every trigger is an event: the variables will be empty | Ask which event's data the message shows and set `event_data` `latest_event_instance` with its `source` and `event_name`; or tell the user the variables will be empty |
+| `whatsapp_template_preview_unavailable` | The WhatsApp step was saved, but its template's preview picture couldn't be read, so the Brevo editor shows a generic preview | Nothing to fix: the message sends as usual |
 | `template_already_copied` | After an edit, an email or SMS step kept its copy of a template: later edits of the source aren't used | Another template ID, if the user wants the current source |
+| `template_sender_applied` | After an edit that changed `template_id`, the email now sends from the new template's sender, not the one sent back | Keep it, or `send_email.sender` with the old sender in a second edit |
 
 `template_already_copied` on a step the user didn't change is expected and only informs. Don't
 relay it step by step: say once in the change summary that those messages keep their template
@@ -136,16 +162,21 @@ make the scope clear, ask.
 ## Reading back and editing messages
 
 - `automation_get_workflow`: each email step's `message` has the `template_name` and `subject`
-  it sends (its copy of the template), and its settings (tags, frequency cap, send window, cc,
-  bcc, `event_data`) are in its `send_email` object; an SMS's `event_data` is in its
-  `send_sms` object. Describe the emails by name and subject, not by template ID.
-- With `format: request`, an email step has its `tags`, `frequency_cap`, `send_window`, `cc`
-  and `bcc` only when they can be sent back as stored.
+  it sends (its copy of the template), and its settings (sender, reply-to, tags, frequency cap,
+  send window, cc, bcc, `event_data`) are in its `send_email` object; an SMS's `event_data` is
+  in its `send_sms` object. Describe the emails by name and subject, not by template ID.
+- With `format: request`, an email step has its `sender`, `reply_to`, `tags`,
+  `frequency_cap`, `send_window`, `cc` and `bcc` only when they can be sent back as stored. A
+  `sender` sent back as read changes nothing while `template_id` stays the same.
 - In an edit, a `send_email.template_id` sent back unchanged keeps the step's copy; another
-  template ID is copied again. Changing only `tags`, `frequency_cap`, `send_window`, `cc` or
-  `bcc` keeps the copy and updates those settings. This is refused with
-  `unsupported_setting` when the step's template is a saved template rather than the
-  automation's own copy, or when it would overwrite a stored setting the read doesn't return
-  (for example reply-to, preview text, a send-at-best-time window, or a fixed cc address):
-  leave that step unchanged, or edit it in the Brevo editor.
+  template ID is copied again. When changing `template_id`, the new template's sender applies
+  even if `sender` is sent back as read; when it differs, the result has the warning
+  `template_sender_applied` with both senders: tell the user, and to keep the old sender send
+  `sender` again in a second edit. A new template without a sender keeps the `sender` sent back.
+  Only a different `sender` overrides the template's. Changing only `sender`, `reply_to`,
+  `tags`, `frequency_cap`, `send_window`, `cc` or `bcc` keeps the copy and updates those
+  settings. This is refused with `unsupported_setting` when the step's template is a saved
+  template rather than the automation's own copy, or when it would overwrite a stored setting
+  the read doesn't return (for example preview text, or best time stored together with days
+  or a date): leave that step unchanged, or edit it in the Brevo editor.
 - A `send_sms.template_id` sent back unchanged keeps its copy too.

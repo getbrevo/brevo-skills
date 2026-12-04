@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "plugin": "brevo",
   "mcp": {
     "serverName": "brevo",
@@ -12,7 +12,7 @@
   "skills": [
     {
       "name": "automation-create",
-      "version": "1.2.1",
+      "version": "1.5.0",
       "status": "beta",
       "owner": "Brevo",
       "summary": "Create a Brevo automation workflow (triggers and steps) as a draft, validated before it is saved, and edit an existing one.",
@@ -30,6 +30,7 @@
         "segments_get_segments",
         "attributes_get_attributes",
         "templates_get_smtp_templates",
+        "automation_get_templates",
         "email_editor_create_template",
         "senders_get_senders",
         "transac_templates_get_sms_templates",
@@ -63,9 +64,9 @@
         "references/filters.md",
         "references/messaging.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/automation-create-1.2.1.zip",
-      "sha256": "66347bd36638e739cf0db0e5b03a33f93ba47d7581738fa4b9a0c5c2683e7050",
-      "source_sha256": "66347bd36638e739cf0db0e5b03a33f93ba47d7581738fa4b9a0c5c2683e7050"
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/automation-create-1.5.0.zip",
+      "sha256": "d053ab847c744cd0936030b66bb38b521cb849c0b8ae20b9507a572e5c51d227",
+      "source_sha256": "d053ab847c744cd0936030b66bb38b521cb849c0b8ae20b9507a572e5c51d227"
     },
     {
       "name": "brevo-cli",
@@ -107,7 +108,7 @@
       "files": [
         "SKILL.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/brevo-guide-1.0.1.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/brevo-guide-1.0.1.zip",
       "sha256": "925ac30c1a684a702c8d3dc5e793aa12cedfba8fe4c154598ac98a249f9a72f7",
       "source_sha256": "925ac30c1a684a702c8d3dc5e793aa12cedfba8fe4c154598ac98a249f9a72f7"
     },
@@ -129,7 +130,7 @@
       "files": [
         "SKILL.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/email-1.1.0.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/email-1.1.0.zip",
       "sha256": "70b1df8c65bad076aa3b249d5d304cdd80b46c8cac4bbe30b3a254a24be4dc24",
       "source_sha256": "70b1df8c65bad076aa3b249d5d304cdd80b46c8cac4bbe30b3a254a24be4dc24"
     },
@@ -158,7 +159,7 @@
         "SKILL.md",
         "references/field-rules.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/email-brand-kit-1.0.5.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/email-brand-kit-1.0.5.zip",
       "sha256": "1d3ad62b7318de5b56e4b5e5cd20a054c75bf88064f378ca4ef91bbf2d16563f",
       "source_sha256": "1d3ad62b7318de5b56e4b5e5cd20a054c75bf88064f378ca4ef91bbf2d16563f"
     },
@@ -188,7 +189,7 @@
       "files": [
         "SKILL.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/email-campaign-create-1.0.1.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/email-campaign-create-1.0.1.zip",
       "sha256": "468102fc384936ca76a29625d78231fa5d1d1616b77158156c875061cfe68910",
       "source_sha256": "468102fc384936ca76a29625d78231fa5d1d1616b77158156c875061cfe68910"
     },
@@ -213,7 +214,7 @@
       "files": [
         "SKILL.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/email-template-check-1.0.1.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/email-template-check-1.0.1.zip",
       "sha256": "dba94fbbc678ca16b4ca300674ef5dc78c293219c23939febf28400281ed27c2",
       "source_sha256": "dba94fbbc678ca16b4ca300674ef5dc78c293219c23939febf28400281ed27c2"
     },
@@ -244,7 +245,7 @@
         "references/converter-notes.md",
         "references/native-blocks.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/email-template-to-dnd-1.2.0.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/email-template-to-dnd-1.2.0.zip",
       "sha256": "7232baba13395b6d741afd6bac22800db41f33dcde5b2e43b8fa93b97cacb2a8",
       "source_sha256": "7232baba13395b6d741afd6bac22800db41f33dcde5b2e43b8fa93b97cacb2a8"
     },
@@ -282,7 +283,7 @@
         "references/template-language.md",
         "references/template-types.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/email-template-write-1.1.0.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/email-template-write-1.1.0.zip",
       "sha256": "4e5d693a0e4bca9cd7040c085644030c2a8240d7ca6b681dfb9a69b529e2563b",
       "source_sha256": "4e5d693a0e4bca9cd7040c085644030c2a8240d7ca6b681dfb9a69b529e2563b"
     },
@@ -310,7 +311,7 @@
       "files": [
         "SKILL.md"
       ],
-      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.6.0/email-test-preview-1.0.1.zip",
+      "zip_url": "https://github.com/getbrevo/brevo-skills/releases/download/v1.7.0/email-test-preview-1.0.1.zip",
       "sha256": "2109ccc4e653320e2a6d3a070c88e1bcfb23f1993ae27bd51954b304bb266662",
       "source_sha256": "2109ccc4e653320e2a6d3a070c88e1bcfb23f1993ae27bd51954b304bb266662"
     }

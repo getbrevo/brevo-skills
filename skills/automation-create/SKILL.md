@@ -2,7 +2,7 @@
 name: automation-create
 description: "Creates a Brevo automation workflow as a draft, in one call, from its triggers and steps. Use when the user asks for an automation or a workflow in Brevo, for example \"send a welcome email when someone joins my newsletter list\", \"email customers 2 days after their order\", \"if they opened it, add them to a list\" or \"remind contacts on their birthday\". Confirms the account, reads which triggers and steps the account can use and the fields of each, looks up every ID with Brevo tools, generates filters from the user's words, validates the whole workflow, shows the plan, and creates the draft only after a yes. Also edits an existing automation (\"change the delay to 3 days\", \"swap the email\", \"add a step\") by sending its whole new definition, after showing what changes and who is affected. Uses only the trigger and step types the account's catalog lists. Never activates without the user's explicit go-ahead."
 metadata:
-  version: 1.2.1
+  version: 1.5.0
   status: beta
   author: brevo
 ---
@@ -194,7 +194,7 @@ draft is `inactive`), trigger and steps, warnings to fix, and `editor_url` as a 
 ## 7. Activate (only when the user asks)
 
 Activating starts it for real contacts. Only when the user explicitly asks to activate this
-reviewed draft, with its warnings fixed (such as a sender on each email template), call
+reviewed draft, with its warnings fixed (such as an email without a sender), call
 `automation_update_workflow_status` with `{"status": "active"}`. "Create it and turn it on"
 is not enough: create the draft, show what it sends and to whom, and ask again.
 

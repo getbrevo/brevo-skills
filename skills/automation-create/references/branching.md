@@ -32,8 +32,12 @@ Divides contacts at random between 2 or more paths, for example an A/B test:
 - Each `percentage` is above 0 with at most one decimal; together they add up to 100. Ask
   the user for the split if they didn't give it.
 - A variant's `next` is the first step of its path, or `null` to end that path at the split.
-- Two variants work on any plan; more need an Enterprise or Pro plan (up to 10), otherwise
-  `restricted_by_plan`.
+- The most variants the account allows is the catalog's `max_branches` on
+  `percentage_split` (10 on Enterprise and Pro plans, more where unlimited branches are
+  enabled, 2 otherwise); more are refused with `restricted_by_plan`. Read it from
+  `automation_get_catalog`; never assume 10. If `max_branches` is absent, don't guess: 2
+  always works; for more, validate answers `restricted_by_plan` with the limit, or 503 if the
+  plan can't be read (try again later).
 - Reads back as `split.variants`: `[{"variant": "A", "percentage", "next"}, ...]`; with
   `format: request`, as `percentage_split.variants`.
 
@@ -51,8 +55,9 @@ branch, takes everyone else:
 - Every branch but the else one takes a filter from `automation_generate_filter` with
   touchpoint `conditional_split` (see the `filters` reference); the else branch has none.
   Branches are tried in order, so put the narrowest first.
-- Two branches (the else included) work on any plan; more need a plan that allows them,
-  otherwise `restricted_by_plan`.
+- The most branches (the else included) is the catalog's `max_branches` on
+  `conditional_split`, as for a percentage split; more are refused with
+  `restricted_by_plan`. Never assume 10.
 - Name each branch as the user would ("Opened", "Others"), and describe each filter by its
   words in the plan. It reads back in the same shape, with the filters as stored.
 
@@ -63,6 +68,8 @@ paths: `on_event.next` when the event happened, `on_timeout.next` when it didn't
 
 - `source` and `event_name` name the event, as the step schema describes them (a custom
   event: one of the catalog's `event_names`); `timeout` is ISO 8601, such as `P3D`.
+  `source` is the catalog category the event is listed under (such as `conversations`,
+  `meetings`, `phone` or `deals`), matched without regard to case.
 - To wait for one kind of event only ("an order above 100 EUR"), add a filter from
   `automation_generate_filter` with touchpoint `wait_until_event` and the same `source` and
   `event_name` (see the `filters` reference).
@@ -105,9 +112,10 @@ keys (lists, a segment or a contact filter on a schedule, an anniversary, or an 
 - `workflow_id` comes from `automation_list_workflows`, never this automation itself;
   optional `step_id` is a step id of that automation as `automation_get_workflow` returns it
   (left out: its first step).
-- The target must be active (or paused, as the step schema says) when contacts reach the
-  step, otherwise they skip it: an inactive target warns `destination_inactive`; tell the
-  user.
+- The target must be active when contacts reach the step, and a `step_id` complete,
+  otherwise they skip it. A paused or inactive target, or an incomplete `step_id`, warns
+  `destination_inactive`: tell the user contacts skip this step until the target is active
+  (or the step is completed in the editor).
 - `workflow_not_found` or `workflow_step_not_found`: the target isn't in the account. Look it
   up again with `automation_list_workflows` (and `automation_get_workflow` for the step);
   never guess an ID.

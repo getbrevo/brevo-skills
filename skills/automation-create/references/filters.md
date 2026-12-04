@@ -47,6 +47,7 @@ Call `automation_generate_filter` once per filter, with:
 | Answer | Do |
 |---|---|
 | Warning `owner_not_resolved` | The words are about "me" (an owner, an assignee), which matches nobody here: ask which user, and name them (by email) |
+| Validate warning `loyalty_program_unscoped` | A loyalty trigger has no program field and `automation_generate_filter` can't scope it to one program, so without a filter it starts for every loyalty program. Tell the user to set the program in the trigger's filter in the Brevo editor |
 | Warning `email_scope_any` | The words limit an email event to marketing emails; the workflow's email filter applies to every email. Tell the user |
 | 422 `filter_not_generated` | The message says why (such as an attribute the account doesn't have): fix the words once from it, then ask the user |
 | 422 `unsupported_source` | No filter for this event yet: leave the filter out (every such event counts) and tell the user, or set it in the Brevo editor |
