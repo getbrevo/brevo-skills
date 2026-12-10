@@ -21,7 +21,11 @@ If several match, ask; if none does, say so. Never type an ID from the user's wo
 
 Brevo doesn't check these IDs: a wrong pipeline, stage, task type, user or attribute is saved
 without an error. Take each one from its lookup in this conversation, and the stage from the
-chosen pipeline's own stages.
+chosen pipeline's own stages. A custom deal or company attribute name gets the warning
+`reference_not_checked` when its step is new or changed: it is informational. Tell the user
+once to double-check the attribute in Brevo; it never blocks activating. Built-in attributes
+don't get it (deals: `deal_stage`, `deal_name`, `deal_owner`, `amount`, `close_date`;
+companies: `name`, `owner`, `domain`, `phone_number`, `revenue`).
 
 ## Ask, don't assume
 

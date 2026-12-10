@@ -94,6 +94,8 @@ event's data the email shows; don't guess one.
   (its `name` as `label`): no `+`, no country code.
 - Template: `whatsapp_campaigns_get_whats_app_templates`, an approved one; send its `id` as
   `template_id` and its `name` as `template_name`. Its variables read the triggering event.
+  `template_not_found`: that `template_id` isn't one of the account's WhatsApp templates;
+  look it up again, never type it.
 
 ## Push (`send_push`)
 
@@ -112,7 +114,9 @@ schema says). Write the subject and HTML with the user.
 ## One-to-one email (`send_one_to_one_email`)
 
 - `mailbox_id`: the id of a shared mailbox from `mailboxes_get_shared_mailboxes` (private
-  ones are never listed), unless the user asks to send from the contact owner's mailbox. The
+  ones are never listed), unless the user asks to send from the contact owner's mailbox. When
+  none is listed (or none matches the user's words), say so and ask before using the contact
+  owner's mailbox; never switch on your own. The
   value for that, as the step schema names it (`contact_owner_default_mailbox`), stores no
   shared mailbox and warns `mailbox_contact_owner`: each email goes from the contact owner's
   default mailbox (the account's fallback one for a contact without an owner); tell the user.
@@ -128,6 +132,10 @@ schema says). Write the subject and HTML with the user.
 Pass ids come from `wallet_get_active_passes` (422: wallet isn't enabled for the account).
 It lists locked passes too, as the editor does (`locked`: imported with a type Google doesn't
 let change).
+
+Brevo doesn't check a pass id, so a new or changed wallet step gets the warning
+`reference_not_checked` (an unchanged step in an edit doesn't repeat it). It is informational:
+tell the user once to double-check the pass in Brevo; it never blocks activating.
 
 ## Message warnings
 

@@ -50,10 +50,11 @@ Call `automation_generate_filter` once per filter, with:
 | Validate warning `loyalty_program_unscoped` | A loyalty trigger has no program field and `automation_generate_filter` can't scope it to one program, so without a filter it starts for every loyalty program. Tell the user to set the program in the trigger's filter in the Brevo editor |
 | Warning `email_scope_any` | The words limit an email event to marketing emails; the workflow's email filter applies to every email. Tell the user |
 | 422 `filter_not_generated` | The message says why (such as an attribute the account doesn't have): fix the words once from it, then ask the user |
-| 422 `unsupported_source` | No filter for this event yet: leave the filter out (every such event counts) and tell the user, or set it in the Brevo editor |
+| 422 `unsupported_source` | No filter for this event yet (such as a page visit's URL): leave the filter out, so every such event counts. Put it in the plan's "Not added" line and the result, and say to set it in the Brevo editor; never save the trigger as if the filter were there |
 | 422 `mixed_filter` | The words don't fit the touchpoint: an event's properties only, or contacts only. Rephrase, or use the other field (`filter` or `contact_filter`) |
 | 400 | A parameter is wrong; the message says which |
 | 429 | The account's hourly limit of generated filters: stop, tell the user, try later. Never loop |
 | 503, 504 | Try again once a little later; then tell the user |
 | Validate: `invalid_filter`, `filter_ref_not_found` | Generate it again, with the field's touchpoint and event |
 | Validate: `mixed_filter` | Send `filter` or `filter_ref`, not both, or regenerate for the right touchpoint |
+| Validate: `list_not_found` at a filter's path | The filter names a list the account doesn't have: find it with `lists_get_lists`, then generate the filter again with its exact name; ask if nothing matches |

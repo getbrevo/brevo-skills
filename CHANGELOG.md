@@ -4,6 +4,61 @@ All notable changes to this project are listed here. Versions follow
 [semantic versioning](https://semver.org/); each skill also has its own version in its
 `skill.json`.
 
+## 1.8.0 (unreleased)
+
+### Changed
+
+- `automation-create` 1.6.0: on a corporate (master) account, `accounts_get_account` answers 403
+  "Corporate user is unauthorized to access the route". The guide now lists the sub-accounts with
+  `accounts_get_corporate_sub_account`, asks which one to use and passes `subaccount_id` on every
+  call, instead of asking the user to reconnect.
+- `automation-create` 1.6.0: automations on custom objects are not supported yet. The guide says
+  so instead of building a contact automation on a custom event whose name looks like the
+  object's, and a product or category filter on a product trigger goes under "Not added".
+- `automation-create` 1.6.0: nothing the user asked for is left out silently. A trigger, step,
+  filter or setting that can't be built goes in a new "Not added" line of the plan and in the
+  result, with why. A page-visit URL filter the filter generator can't make (`unsupported_source`)
+  is reported under "Not added" instead of the trigger being saved silently without it.
+- `automation-create` 1.6.0: a workflow takes at most 3 triggers; with more, the guide asks which
+  3 to keep instead of dropping one.
+- `automation-create` 1.6.0: for a one-to-one email, when the account has no shared mailbox
+  (or none matches the user's words), the guide says so and asks before using the contact
+  owner's mailbox; it never switches on its own.
+- `automation-create` 1.6.0: when a create gets no answer (a timeout, a 502, 503 or 504, or an
+  "unknown outcome" error), the guide sends the identical body once more: the create is
+  deduplicated and returns the automation the first call created. On 409
+  `request_in_progress` (the first call is still running, most likely right after a gateway
+  timeout) or `automation_activation_in_progress` (the first create is still setting up
+  Automation for the account), it waits the `Retry-After` seconds and resends the identical
+  body, up to 3 times, then tells the user Brevo is still creating it and to try again in a
+  minute. The body is never edited between calls, and nothing else is created or listed
+  meanwhile; only a failure of another kind makes the guide list automations by the exact name.
+- `automation-create` 1.6.0: on an edit, a `*_not_found` reference on a node left unchanged
+  comes back as a warning: the guide relays it and keeps the stored node unless the user asks.
+- `automation-create` 1.6.0: 409 `automation_not_activated` (the account has never opened
+  Automation): the user opens Automation once in Brevo, then the create is retried, not
+  before.
+- `automation-create` 1.6.0: a 403 "required scope not present" from an automation tool means
+  the connection was made before the automation access was offered: the guide asks the user to
+  disconnect Brevo and connect it again, accepting the requested access, and to ask an admin if
+  it persists. A 403 "required privilege not present" (no automation permission) goes to an
+  admin; reconnecting doesn't help. The shared connection rules are unchanged.
+- `automation-create` 1.6.0: for an abandoned-cart reminder, an `order_created` listed under
+  `unavailable_triggers` goes under "Not added" with its `message` (what to set up), never as a
+  trigger that doesn't exist.
+- `automation-create` 1.6.0: the warning `reference_not_checked` (a wallet pass id, or a
+  custom deal or company attribute name, that Brevo doesn't check; returned for new or changed
+  steps only) is informational: the guide tells the user once to double-check it, and it never
+  holds back activating.
+  `form_name_replaced` is relayed like `list_name_replaced` (the account's name is used).
+  New refusals: `form_not_found`, `list_not_found` inside a filter (find the list, generate the
+  filter again) and a WhatsApp `template_not_found` (look the template up again).
+- Release only after the automation API's create changes are in production: deduplicated
+  creates (the same body sent again returns the first automation), `automation_not_activated`,
+  `automation_activation_in_progress`, and the new reference codes (`reference_not_checked`,
+  `form_name_replaced`, `form_not_found`, `list_not_found` in filters, WhatsApp
+  `template_not_found`). The `automation-create` guidance on them depends on it.
+
 ## 1.7.0 (unreleased)
 
 ### Changed

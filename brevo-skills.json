@@ -1,5 +1,5 @@
 {
-  "version": "1.7.0",
+  "version": "1.8.0",
   "audience": "public",
   "repository": "https://github.com/getbrevo/brevo-skills",
   "license": "MIT",
@@ -38,6 +38,7 @@
     },
     "shared_tools": [
       "accounts_get_account",
+      "accounts_get_corporate_sub_account",
       "processes_get_process",
       "forms_get_forms",
       "email_campaign_management_get_email_campaigns",
