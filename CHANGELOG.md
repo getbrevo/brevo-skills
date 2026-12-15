@@ -4,6 +4,12 @@ All notable changes to this project are listed here. Versions follow
 [semantic versioning](https://semver.org/); each skill also has its own version in its
 `skill.json`.
 
+## 1.8.1
+
+### Changed
+
+- `brevo-cli` (2.6.2): synced from getbrevo/brevo-cli@2c4b6fa8d3e3.
+
 ## 1.8.0 (unreleased)
 
 ### Changed
