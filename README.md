@@ -25,6 +25,7 @@ knows how to use it well.
 | [`email-template-to-dnd`](skills/email-template-to-dnd/SKILL.md) | beta | Turn email HTML into a design that opens in Brevo's drag-and-drop editor, and save it as a template. | Brevo |
 | [`email-template-write`](skills/email-template-write/SKILL.md) | beta | Write the HTML of a Brevo email (campaign, automation or transactional) with personalization. | Brevo |
 | [`email-test-preview`](skills/email-test-preview/SKILL.md) | beta | Preview a draft email and send a test of it to addresses the user names. | Brevo |
+| [`email-transactional-send`](skills/email-transactional-send/SKILL.md) | beta | Send one transactional email through the API and check what happened to it. | Brevo |
 <!-- skills-table:end -->
 
 Versions below 1.0 may still change; skills marked beta may change more.

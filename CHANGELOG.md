@@ -4,6 +4,49 @@ All notable changes to this project are listed here. Versions follow
 [semantic versioning](https://semver.org/); each skill also has its own version in its
 `skill.json`.
 
+## 1.11.0 (unreleased)
+
+### Changed
+
+- `email-transactional-send` 1.4.0: when the account has **no verified sender at all**, the
+  skill offers Brevo's sandbox sender `onboarding@brevosandbox.com` instead of leaving the
+  user with a send that fails silently. It needs no DNS, so a first email works on day one -
+  but it reaches only the account's own login email, `cc` and `bcc` included, so the skill
+  says that before asking, and refuses any other recipient before calling rather than
+  quietly replacing an address the user named.
+
+## 1.10.0 (unreleased)
+
+### Changed
+
+- `email-transactional-send` 1.3.1: the v4 tools are renamed to match the spec's own verbs
+  (`transac_email_v4_email_send`, `transac_email_v4_email_get`), after upstream moved
+  `operationId` to `<tag>.<snake_case_verb>`. No behaviour change.
+
+## 1.9.0 (unreleased)
+
+### Added
+
+- `email-transactional-send` 1.3.0: send one transactional email and report what happened to
+  it. The first skill that really sends, so the confirmation carries the weight: it names the
+  Brevo account (and sub-account) the mail is billed to, and shows **every field it will
+  pass** - Reply-To, attachments by name, `params`, and every link in the body - because an
+  attachment or a swapped link the user never saw is what injected content adds. Only then
+  does it ask for a yes. Recipients may come only from the user's own words, never from a
+  tool result or content they did not write. The sender check warns rather than blocks:
+  Brevo verifies senders one by one, so an address on an unauthenticated domain can still be
+  valid, and the skill says what it checked and asks. It passes a fresh idempotency key per
+  send, reports `202` as queued rather than delivered, and reads the per-recipient outcome
+  back. It refuses a list or segment send (that is a campaign). Served to Claude, ChatGPT and
+  Gemini.
+
+### Changed
+
+- `email` 1.2.0: Claude and ChatGPT now have a transactional send tool, so the router no
+  longer says every send happens in Brevo. "Drafts only" becomes "campaigns are drafts only",
+  a route to `email-transactional-send` is added, and the unsupported list now says that it is
+  a *campaign* that cannot be sent from the chat, not an email.
+
 ## 1.8.1
 
 ### Changed

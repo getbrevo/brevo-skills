@@ -2,7 +2,7 @@
 name: email
 description: "Entry point for Brevo email work. Use when the user asks to write, check, preview, test-send or prepare a Brevo email campaign or email template, or to use or change their brand kit (for example \"create a Black Friday campaign for my VIP list and send me a test\"). Confirms the Brevo account, splits the request into steps, names the email skill for each step, and sets the safety rules every email action follows - drafts only, and nothing sent to real recipients without an explicit yes."
 metadata:
-  version: 1.1.0
+  version: 1.2.0
   status: beta
   author: brevo
 ---
@@ -102,8 +102,10 @@ attributes would add one more call without it.
 
 ## Safety rules (every email step)
 
-1. **Drafts only.** Campaigns are created as drafts, templates inactive. No skill sends a
-   campaign or schedules one: the user sends it from Brevo.
+1. **Campaigns are drafts only.** Campaigns are created as drafts, templates inactive. No
+   skill sends a campaign or schedules one: the user sends it from Brevo. One transactional
+   email is the exception - `email-transactional-send` really sends it, and only after the
+   user confirms the sender, every recipient and the content.
 2. **Never email real recipients without an explicit yes.** A test send goes only to the
    addresses the user names for that test, after they confirm them. Never send a test with an
    empty address list (Brevo then sends to the account's whole test list).
@@ -137,7 +139,8 @@ Skills can't call each other: name the next skill and load it.
 | Edit it visually in the drag-and-drop editor | `email-template-write` (drag-and-drop output), `email-template-check`, then `email-template-to-dnd` |
 | Change a saved template (content, subject, sender, or activate it) | `email-template-write` (know its editor, edit only what changes in the HTML kept with the email; fetch it by ID only when this conversation didn't write it), `email-template-check`, then update it in place (`email-template-write` step 10: a drag-and-drop design through `email-template-to-dnd` step 6, never as `htmlContent`); then one `params: {}` render, the preview link again, and a new yes before any test send (step 9). Activating needs the user's yes |
 | See how it looks, or receive a test | `email-test-preview` |
-| Send or schedule for real | `email-campaign-create`, "Ready to send": the user sends it from Brevo |
+| Send one transactional email for real (a receipt, a notification, a one-off message to named addresses) | `email-transactional-send` |
+| Send or schedule a campaign for real | `email-campaign-create`, "Ready to send": the user sends it from Brevo |
 
 ### Template flow (transactional and automation templates)
 
@@ -175,7 +178,8 @@ a time without asking again what that answer settled.
 ## 3. Say plainly what isn't supported
 
 - Creating automations or attaching an email to a workflow step.
-- Sending or scheduling a campaign from the chat.
+- Sending or scheduling a *campaign* from the chat. (One transactional email to addresses the
+  user names is supported: `email-transactional-send`.)
 - Turning a whole section wrapped in `{% if %}` or `{% for %}` into the editor's native
   display condition or Dynamic content block. Loops and conditions themselves work (anywhere
   in HTML; inside one text block in drag-and-drop), so never say they can't be built.

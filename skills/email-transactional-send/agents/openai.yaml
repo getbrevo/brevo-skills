@@ -1,0 +1,10 @@
+interface:
+  display_name: "Send a transactional email"
+  short_description: "Send one transactional email through the API and check what happened to it."
+dependencies:
+  tools:
+    - type: mcp
+      value: brevo
+      description: "Brevo MCP server"
+      transport: streamable_http
+      url: https://mcp.brevo.com/v1/openai/mcp
