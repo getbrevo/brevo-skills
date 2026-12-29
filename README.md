@@ -136,4 +136,10 @@ the skill ZIPs and `SHA256SUMS`. How the skills reach agents: [docs/distribution
 - **Security problem?** Report it privately as described in [SECURITY.md](SECURITY.md), never
   in a public issue.
 
+## Privacy
+
+See the [Brevo Privacy Policy](https://www.brevo.com/legal/privacypolicy/).
+
+## License
+
 Licensed under [MIT](LICENSE).
